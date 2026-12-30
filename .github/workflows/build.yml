@@ -49,7 +49,17 @@ jobs:
           }
           Stop-Process $app -ErrorAction SilentlyContinue
           Get-Content "out/log-${{ matrix.os }}.txt" | Select-Object -First 80
-          if ($seen -lt 2) { "Clawd can't be seen"; exit 1 }
+          if ($seen -lt 2) {
+            "Clawd can't be seen. Open windows, and the last picture (. dark, o coral, # light, + other):"
+            Get-Process | Where-Object MainWindowTitle | ForEach-Object { "  $($_.ProcessName): $($_.MainWindowTitle)" }
+            for ($y = 0; $y -lt $b.Height; $y += 24) {
+              -join $(for ($x = 0; $x -lt $b.Width; $x += 10) {
+                $c = $pic.GetPixel($x, $y)
+                if ($c.R -gt 180 -and $c.G -gt 80 -and $c.G -lt 150 -and $c.B -lt 120) { "o" } elseif ($c.GetBrightness() -lt 0.1) { "." } elseif ($c.GetBrightness() -gt 0.8) { "#" } else { "+" }
+              })
+            }
+            exit 1
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "${{ matrix.os }}", path: out }
