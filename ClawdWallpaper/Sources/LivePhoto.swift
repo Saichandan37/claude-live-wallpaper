@@ -4,10 +4,31 @@ import ImageIO
 import Photos
 import UniformTypeIdentifiers
 
-/// Makes the iPhone wallpaper: a still and a short movie that share an ID, which is what a Live Photo is.
+/// Makes the iPhone wallpapers, one per act: a still and a short movie that share an ID, which is what a Live Photo is.
 enum LivePhoto {
     static let scale = 6, grid = (w: 215, h: 466) // 1290 x 2796
-    static let start = Scene.start(of: .star) + 0.5, seconds = 3.0, fps = 30 // Clawd catches the star and holds it up
+    static let seconds = 3.0, fps = 30
+    typealias Files = (photo: URL, movie: URL)
+
+    /// The part of each act to show, in seconds from its start. Each ends on a good still, and longer parts play a little faster.
+    static func clip(_ act: Scene.Act) -> (name: String, from: Double, to: Double) {
+        switch act {
+        case .butterfly: ("Butterfly", 2.4, 5.7)
+        case .ball: ("Ball", 0.6, 4.25)
+        case .bug: ("Bug", 1.2, 5.2)
+        case .star: ("Star", 0.5, 3.5)
+        case .saucer: ("UFO", 1.9, 5.5)
+        case .rain: ("Rain", 2.8, 5.8)
+        }
+    }
+    static func exportAll(to folder: URL) async throws -> [Files] {
+        try await withThrowingTaskGroup(of: Files.self) { group in
+            for act in Scene.Act.allCases { group.addTask { try await export(act, to: folder) } }
+            var all: [Files] = []
+            for try await files in group { all.append(files) }
+            return all.sorted { $0.photo.path < $1.photo.path }
+        }
+    }
 
     struct Failure: LocalizedError { let errorDescription: String? }
 
@@ -16,17 +37,18 @@ enum LivePhoto {
         ctx.draw(scene.render(t), in: CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height))
     }
 
-    static func export(to folder: URL) async throws -> (photo: URL, movie: URL) {
+    static func export(_ act: Scene.Act, to folder: URL) async throws -> (photo: URL, movie: URL) {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let photo = folder.appendingPathComponent("Clawd Wallpaper.heic"), movie = folder.appendingPathComponent("Clawd Wallpaper.mov")
+        let clip = clip(act), photo = folder.appendingPathComponent("Clawd \(clip.name).heic"), movie = folder.appendingPathComponent("Clawd \(clip.name).mov")
         for url in [photo, movie] { try? FileManager.default.removeItem(at: url) } // our own earlier export
         let id = UUID().uuidString, scene = Scene(width: grid.w, height: grid.h)
         let W = grid.w * scale, H = grid.h * scale, frames = Int(seconds * Double(fps))
+        func moment(_ i: Int) -> Double { Scene.start(of: act) + clip.from + (clip.to - clip.from) * Double(i) / Double(frames - 1) }
 
         // Still: the last frame, so the motion settles into it.
         let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                             bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
-        draw(scene, start + Double(frames - 1) / Double(fps), into: ctx)
+        draw(scene, moment(frames - 1), into: ctx)
         guard let dest = CGImageDestinationCreateWithURL(photo as CFURL, UTType.heic.identifier as CFString, 1, nil) else { throw Failure(errorDescription: "Couldn't create the still image.") }
         CGImageDestinationAddImage(dest, ctx.makeImage()!, [kCGImagePropertyMakerAppleDictionary: ["17": id], kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary)
         guard CGImageDestinationFinalize(dest) else { throw Failure(errorDescription: "Couldn't save the still image.") }
@@ -78,7 +100,7 @@ enum LivePhoto {
             CVPixelBufferLockBaseAddress(buffer, [])
             let c = CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: W, height: H, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
                               space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
-            draw(scene, start + Double(i) / Double(fps), into: c)
+            draw(scene, moment(i), into: c)
             CVPixelBufferUnlockBaseAddress(buffer, [])
             guard adaptor.append(buffer, withPresentationTime: CMTime(value: Int64(i), timescale: CMTimeScale(fps))) else { throw writer.error ?? Failure(errorDescription: "Couldn't write a frame.") }
         }
@@ -88,13 +110,15 @@ enum LivePhoto {
         return (photo, movie)
     }
 
-    static func addToPhotos(_ files: (photo: URL, movie: URL)) async throws {
+    static func addToPhotos(_ all: [Files]) async throws {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else { throw Failure(errorDescription: "Photos access is off. Turn it on in System Settings > Privacy & Security > Photos.") }
         try await PHPhotoLibrary.shared().performChanges {
-            let request = PHAssetCreationRequest.forAsset()
-            request.addResource(with: .photo, fileURL: files.photo, options: nil)
-            request.addResource(with: .pairedVideo, fileURL: files.movie, options: nil)
+            for files in all {
+                let request = PHAssetCreationRequest.forAsset()
+                request.addResource(with: .photo, fileURL: files.photo, options: nil)
+                request.addResource(with: .pairedVideo, fileURL: files.movie, options: nil)
+            }
         }
     }
 

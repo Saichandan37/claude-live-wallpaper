@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clawd Wallpaper</title>
+<meta name="description" content="A moving Mac wallpaper: the little Claude Code alien on plain black, reacting to whatever turns up.">
+<meta name="color-scheme" content="dark">
+<meta property="og:title" content="Clawd Wallpaper">
+<meta property="og:description" content="A moving Mac wallpaper: the little Claude Code alien on plain black, reacting to whatever turns up.">
+<meta property="og:image" content="https://saichandan37.github.io/claude-live-wallpaper/star.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' shape-rendering='crispEdges'%3E%3Cpath fill='%23D97757' d='M3 4h12v4h2v2h-2v2h-1v2h-1v-2h-1v2h-1v-2H7v2H6v-2H5v2H4v-2H3v-2H1V8h2z'/%3E%3Cpath fill='%23140A0E' d='M5 6h1v2H5zM12 6h1v2h-1z'/%3E%3C/svg%3E">
+<style>
+:root { --clay: #D97757; --text: #F4EDE8; --soft: #B5AAA4; --line: #2B2523; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+* { box-sizing: border-box; }
+html { background: #000; scroll-behavior: smooth; }
+body { margin: 0; color: var(--text); font: 17px/1.6 system-ui, sans-serif; }
+img, video { display: block; max-width: 100%; image-rendering: pixelated; }
+h1, h2, h3 { font-family: var(--mono); line-height: 1.15; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2rem, 6vw, 3.75rem); letter-spacing: -.04em; }
+h2 { font-size: clamp(1.5rem, 3.5vw, 2.1rem); letter-spacing: -.03em; }
+h3 { font-size: 1rem; }
+p { margin: 0; color: var(--soft); max-width: 60ch; text-wrap: pretty; }
+a { color: var(--text); text-underline-offset: .2em; }
+a:focus-visible { outline: 3px solid #FFD23F; outline-offset: 4px; }
+.wrap { width: min(1080px, 100% - 40px); margin-inline: auto; }
+section { padding-block: clamp(56px, 9vw, 104px); }
+
+.hero { text-align: center; padding-top: 0; }
+.stage { height: clamp(250px, 46vw, 560px); overflow: hidden; }
+.stage img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
+.hero p { margin: 18px auto 30px; font-size: 1.15rem; max-width: 46ch; }
+.actions { display: flex; flex-wrap: wrap; gap: 14px 26px; justify-content: center; align-items: center; }
+.button { display: inline-block; padding: 14px 24px; background: var(--clay); color: #140A0E; font: 700 1rem var(--mono); text-decoration: none;
+  box-shadow: inset 0 4px #F0977A, inset 0 -4px #A9523A; }
+.button:hover { background: #E58564; }
+.button:active { box-shadow: inset 0 4px #A9523A; }
+.hero small { display: block; margin-top: 18px; color: var(--soft); font-size: .9rem; }
+
+.acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 28px; margin: 40px 0 0; padding: 0; list-style: none; }
+.acts img { width: 100%; height: auto; }
+.acts h3 { margin: 6px 0 4px; }
+.acts p { font-size: .98rem; line-height: 1.5; }
+
+.split { display: grid; grid-template-columns: 1fr 260px; gap: 40px 72px; align-items: center; }
+.phone { border: 3px solid var(--line); border-radius: 38px; overflow: hidden; width: 260px; aspect-ratio: 215 / 466; }
+.phone video { width: 100%; height: 100%; object-fit: cover; }
+ol { margin: 24px 0; padding-left: 1.4em; max-width: 60ch; }
+ol li { padding-left: .35em; margin-bottom: 12px; }
+ol li::marker { font-family: var(--mono); color: var(--clay); font-weight: 700; }
+.note { font-size: .95rem; margin-top: 20px; }
+.install { border-top: 1px solid var(--line); }
+.install p + p { margin-top: 14px; }
+footer { border-top: 1px solid var(--line); padding-block: 32px 56px; }
+footer p { font-size: .9rem; }
+footer p + p { margin-top: 8px; }
+
+@media (max-width: 800px) {
+  .acts { grid-template-columns: repeat(2, 1fr); gap: 32px 18px; }
+  .split { grid-template-columns: 1fr; }
+  .phone { margin-inline: auto; }
+}
+@media (max-width: 460px) { .acts { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div class="stage">
+      <picture>
+        <source srcset="star.png" media="(prefers-reduced-motion: reduce)">
+        <img src="demo.gif" width="512" height="288" alt="The orange Claude Code alien on a black background, reacting to a butterfly, a ball, a bug, a star, a UFO and rain">
+      </picture>
+    </div>
+    <div class="wrap">
+      <h1>Clawd lives on your desktop</h1>
+      <p>A moving wallpaper with the little Claude Code alien. Things turn up, and it reacts.</p>
+      <div class="actions">
+        <a class="button" href="downloads/Clawd-Wallpaper-Mac.zip" download>Download for Mac</a>
+        <a href="#iphone">Get the iPhone versions</a>
+      </div>
+      <small>Free. macOS 14 or later, Apple silicon or Intel. <a href="#install">How to open it the first time</a></small>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>What Clawd does all day</h2>
+    <ul class="acts">
+      <li><img src="site/butterfly.png" width="840" height="540" loading="lazy" alt="A blue butterfly above Clawd"><h3>Makes a friend</h3><p>A butterfly lands on its head. It holds still, then waves goodbye.</p></li>
+      <li><img src="site/ball.png" width="840" height="540" loading="lazy" alt="A beach ball in the air over Clawd"><h3>Plays ball</h3><p>Three headers in a row, then one big knock out of sight.</p></li>
+      <li><img src="site/bug.png" width="840" height="540" loading="lazy" alt="A green bug crawls toward a startled Clawd"><h3>Fixes a bug</h3><p>It gets a fright first. Then it jumps on it.</p></li>
+      <li><img src="site/star.png" width="840" height="540" loading="lazy" alt="Clawd holding up a glowing star"><h3>Catches a star</h3><p>One leap, one catch and a small dance.</p></li>
+      <li><img src="site/ufo.png" width="840" height="540" loading="lazy" alt="A UFO beaming Clawd up"><h3>Gets abducted</h3><p>Only briefly. The UFO changes its mind.</p></li>
+      <li><img src="site/umbrella.png" width="840" height="540" loading="lazy" alt="Clawd under a pink umbrella in the rain"><h3>Waits out the rain</h3><p>It sulks until it remembers the umbrella.</p></li>
+    </ul>
+  </section>
+
+  <section class="wrap install" id="install">
+    <h2>Open it the first time</h2>
+    <p style="margin-top:16px">This is a free hobby app that Apple hasn't checked, so macOS blocks it once. If you'd rather not allow that, you can <a href="https://github.com/Saichandan37/claude-live-wallpaper">read the code and build it yourself</a>.</p>
+    <ol>
+      <li>Unzip the download and drag <strong>Clawd Wallpaper</strong> into Applications.</li>
+      <li>Open it. When macOS says it can't be opened, close the message.</li>
+      <li>Go to <strong>System Settings &gt; Privacy &amp; Security</strong>, scroll down and click <strong>Open Anyway</strong>.</li>
+    </ol>
+    <p>Clawd appears behind your desktop icons. Click the small alien in the menu bar to pause it, open it at login or quit.</p>
+    <p>It makes no sound, records nothing and stops drawing when your windows cover it.</p>
+  </section>
+
+  <section class="wrap split" id="iphone">
+    <div>
+      <h2>Put it on your iPhone</h2>
+      <p style="margin-top:16px">iPhone wallpapers can't run apps, so these are Live Photos. There's one for each reaction, and it plays for about 3 seconds when you wake your phone.</p>
+      <ol>
+        <li>In the Mac app's menu, choose <strong>Add iPhone Wallpapers to Photos…</strong></li>
+        <li>Let iCloud Photos sync them, or AirDrop them from the Photos app.</li>
+        <li>On your iPhone, go to <strong>Settings &gt; Wallpaper &gt; Add New Wallpaper &gt; Live Photo</strong> and pick one.</li>
+        <li>Repeat for each one you want. Touch and hold the Lock Screen to swipe between them.</li>
+      </ol>
+      <p>Don't want the Mac app? <a href="downloads/Clawd-Wallpaper-iPhone.zip" download>Download the Live Photo files</a> and drag them all into Photos on a Mac together.</p>
+      <p class="note">Some iPhones may say "Motion not available" and show a still picture instead.</p>
+    </div>
+    <div class="phone"><video src="site/iphone-Star.mov" poster="iphone.png" muted playsinline preload="metadata" aria-label="The six iPhone wallpapers, one after another"></video></div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <p><a href="https://github.com/Saichandan37/claude-live-wallpaper">Code on GitHub</a></p>
+    <p>An unofficial fan project, not affiliated with or endorsed by Anthropic. Claude and its mascot belong to Anthropic.</p>
+  </div>
+</footer>
+<script>
+  const video = document.querySelector('video'), clips = ['Star', 'Butterfly', 'Ball', 'Bug', 'UFO', 'Rain']
+  let n = 0
+  const play = () => video.play().catch(() => {})
+  video.addEventListener('ended', () => setTimeout(() => { video.src = `site/iphone-${clips[++n % clips.length]}.mov`; play() }, 900))
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) play()
+</script>
+</body>
+</html>

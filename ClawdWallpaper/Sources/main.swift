@@ -43,7 +43,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         for item in [pauseItem, loginItem, .separator(),
-                     NSMenuItem(title: "Add iPhone Wallpaper to Photos…", action: #selector(addToPhotos), keyEquivalent: ""), .separator(),
+                     NSMenuItem(title: "Add iPhone Wallpapers to Photos…", action: #selector(addToPhotos), keyEquivalent: ""), .separator(),
                      NSMenuItem(title: "Quit Clawd Wallpaper", action: #selector(quit), keyEquivalent: "")] {
             if item.action != nil { item.target = self }
             menu.addItem(item)
@@ -102,9 +102,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func addToPhotos() {
         Task { @MainActor in
             do {
-                let files = try await LivePhoto.export(to: FileManager.default.temporaryDirectory.appendingPathComponent("ClawdWallpaper"))
+                let files = try await LivePhoto.exportAll(to: FileManager.default.temporaryDirectory.appendingPathComponent("ClawdWallpaper"))
                 try await LivePhoto.addToPhotos(files)
-                tell("Added to Photos", "With iCloud Photos on, it will reach your iPhone by itself. Otherwise, AirDrop it from the Photos app. Then on the iPhone: Settings > Wallpaper > Add New Wallpaper > Live Photo.")
+                tell("Six Live Photos added to Photos", "With iCloud Photos on, they will reach your iPhone by themselves. Otherwise, AirDrop them from the Photos app. Then on the iPhone: Settings > Wallpaper > Add New Wallpaper > Live Photo. Set up one Lock Screen for each reaction you want.")
             } catch { tell("Couldn't add the wallpaper", error.localizedDescription) }
         }
     }
@@ -139,8 +139,10 @@ if args.count == 7, args[1] == "--frame" { // --frame width height scale time fi
 } else if args.count == 3, args[1] == "--export" { // --export folder
     Task {
         do {
-            let files = try await LivePhoto.export(to: URL(fileURLWithPath: args[2]))
-            print("exported; accepted as a Live Photo:", await LivePhoto.isValid(files)); exit(0)
+            for files in try await LivePhoto.exportAll(to: URL(fileURLWithPath: args[2])) {
+                print(files.photo.deletingPathExtension().lastPathComponent, "- accepted as a Live Photo:", await LivePhoto.isValid(files))
+            }
+            exit(0)
         } catch { print("failed:", error); exit(1) }
     }
     RunLoop.main.run()

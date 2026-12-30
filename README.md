@@ -1,6 +1,8 @@
 # Clawd Wallpaper
 
-A moving Mac wallpaper: the little Claude Code alien on plain black, reacting to whatever turns up. A matching Live Photo is included for iPhone.
+A moving Mac wallpaper: the little Claude Code alien on plain black, reacting to whatever turns up. Six matching Live Photos are included for iPhone.
+
+**[Website and download](https://saichandan37.github.io/claude-live-wallpaper/)**
 
 ![Clawd reacting to a butterfly, a ball, a bug, a star, a UFO and rain](docs/demo.gif)
 
@@ -11,7 +13,7 @@ A moving Mac wallpaper: the little Claude Code alien on plain black, reacting to
 
 ## Mac
 
-Needs macOS 14 or later and Apple's Command Line Tools (`xcode-select --install`). Xcode isn't needed.
+To build it yourself, you need macOS 14 or later and Apple's Command Line Tools (`xcode-select --install`). Xcode isn't needed.
 
 ```bash
 ./ClawdWallpaper/build.sh
@@ -29,16 +31,17 @@ It stops drawing when windows cover it. It has no sound and records nothing. The
 
 <img src="docs/iphone.png" width="220" alt="Clawd holding up a star">
 
-iOS doesn't let apps set the wallpaper, so this is a Live Photo that plays when the phone wakes.
+iOS doesn't let apps set the wallpaper, so these are Live Photos that play for about 3 seconds when the phone wakes. There's one for each reaction.
 
-1. In the Mac menu bar, click the alien and choose **Add iPhone Wallpaper to Photos…**.
-2. Let iCloud Photos sync it, or AirDrop it from the Photos app.
-3. On the iPhone: **Settings > Wallpaper > Add New Wallpaper > Live Photo**.
+1. In the Mac menu bar, click the alien and choose **Add iPhone Wallpapers to Photos…**.
+2. Let iCloud Photos sync them, or AirDrop them from the Photos app.
+3. On the iPhone: **Settings > Wallpaper > Add New Wallpaper > Live Photo**. Repeat for each reaction you want, then touch and hold the Lock Screen to swipe between them.
 
-Some iOS versions show "Motion not available" for Live Photos made by software. This one hasn't been confirmed on a device yet.
+Some iOS versions show "Motion not available" for Live Photos made by software. These haven't been confirmed on a device yet.
 
 ## Code
 
+- `docs/`: the website. `./ClawdWallpaper/build.sh --release` refreshes its downloads
 - `ClawdWallpaper/Sources/Scene.swift`: the drawing and all six acts
 - `ClawdWallpaper/Sources/main.swift`: the Mac app
 - `ClawdWallpaper/Sources/LivePhoto.swift`: the iPhone export
