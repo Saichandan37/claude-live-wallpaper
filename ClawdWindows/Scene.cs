@@ -186,8 +186,8 @@ public sealed class Scene {
         if (beam) {
             double on = ease(u, 2.9, 3.2);
             int from = sy(y - 2);
-            for (int py = lamp; py < floorY; py++) {
-                double v = (py - lamp) / (double) (floorY - lamp);
+            for (int py = from; py < floorY; py++) {
+                double v = (py - from) / (double) (floorY - from);
                 int half = (int) ((4 + 7 * v) * s);
                 for (int i = -half; i <= half; i++) if (((i + py + (int) (u * 12)) & 3) != 0) blend(sx(x) + i, py, 110, 255, 215, (0.36 - 0.2 * v) * on);
             }
