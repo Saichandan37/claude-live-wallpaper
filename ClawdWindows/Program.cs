@@ -20,11 +20,9 @@ static class Native {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc proc, IntPtr data);
     [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeout(IntPtr w, int msg, IntPtr wp, IntPtr lp, int flags, int ms, out IntPtr result);
-    [DllImport("user32.dll", SetLastError = true)] public static extern IntPtr SetParent(IntPtr child, IntPtr parent);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, int flags);
     [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr w, int index);
-    [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr w, int index, int value);
-    [DllImport("user32.dll", SetLastError = true)] public static extern bool SetLayeredWindowAttributes(IntPtr w, int key, byte alpha, int flags);
+    [DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(IntPtr w, int key, byte alpha, int flags);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr w, out Rect r);
     [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr w);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
@@ -40,7 +38,6 @@ static class Native {
 /// <summary>With "--log file", notes what the app finds and does, for when the wallpaper doesn't show.</summary>
 static class Log {
     public static string File;
-    public static int Way; // which way to attach, while testing
     public static void Add(string line) { if (File != null) System.IO.File.AppendAllText(File, line + "\r\n"); }
     public static string Describe(IntPtr w) {
         if (w == IntPtr.Zero) return "none";
@@ -97,24 +94,14 @@ sealed class Wallpaper : NativeWindow {
         scene = new Scene((display.Width + zoom - 1) / zoom, (display.Height + zoom - 1) / zoom);
         info.Size = 40; info.Width = scene.w; info.Height = -scene.h; info.Planes = 1; info.BitCount = 32;
 
-        // Click-through, never in front, not in the taskbar or Alt+Tab.
-        if (Log.Way == 1) { // made as a child from the start, inside Progman or the old WorkerW
-            CreateHandle(new CreateParams { Caption = "Clawd Wallpaper", Parent = desktop.Parent, Width = display.Width, Height = display.Height, Style = 0x40000000, ExStyle = 0x08000000 | 0x20 | 0x80000 });
-            Log.Add("attributes " + Native.SetLayeredWindowAttributes(Handle, 0, 255, 2) + " error " + Marshal.GetLastWin32Error());
-        } else if (Log.Way == 2) { // inside the window that holds the picture
-            CreateHandle(new CreateParams { Caption = "Clawd Wallpaper", Parent = desktop.Raised ? desktop.Picture : desktop.Parent, Width = display.Width, Height = display.Height, Style = 0x40000000, ExStyle = 0x08000000 | 0x20 });
-        } else {
-        CreateHandle(new CreateParams { Caption = "Clawd Wallpaper", X = display.X, Y = display.Y, Width = display.Width, Height = display.Height, Style = unchecked((int)0x80000000), ExStyle = 0x08000000 | 0x80 | 0x20 | 0x80000 });
+        // Click-through and never in front. It has to be the desktop's child from the start: moved there later, Windows 11 doesn't show it.
+        CreateHandle(new CreateParams { Caption = "Clawd Wallpaper", Parent = desktop.Parent, Width = display.Width, Height = display.Height, Style = 0x40000000, ExStyle = 0x08000000 | 0x20 | 0x80000 });
         Native.SetLayeredWindowAttributes(Handle, 0, 255, 2);
-        Native.SetWindowLong(Handle, -16, 0x40000000); // a child window
-        IntPtr was = Native.SetParent(Handle, desktop.Parent);
-        Log.Add("SetParent " + was + " error " + Marshal.GetLastWin32Error());
-        }
         Native.Rect origin;
         Native.GetWindowRect(desktop.Parent, out origin);
-        bool placed = Native.SetWindowPos(Handle, desktop.Raised && Log.Way != 2 ? desktop.Icons : IntPtr.Zero, display.X - origin.Left, display.Y - origin.Top, display.Width, display.Height, 0x0010 | 0x0040 | 0x0020);
-        if (desktop.Raised && Log.Way != 2 && desktop.Picture != IntPtr.Zero) Native.SetWindowPos(desktop.Picture, Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
-        if (Log.File != null) { Log.Add("way " + Log.Way + ", placed " + placed + ", me " + Log.Describe(Handle)); Log.Add("Progman " + Log.Describe(Native.FindWindow("Progman", null))); Log.Tree(Native.FindWindow("Progman", null), "  "); }
+        bool placed = Native.SetWindowPos(Handle, desktop.Raised ? desktop.Icons : IntPtr.Zero, display.X - origin.Left, display.Y - origin.Top, display.Width, display.Height, 0x0010 | 0x0040 | 0x0020);
+        if (desktop.Raised && desktop.Picture != IntPtr.Zero) Native.SetWindowPos(desktop.Picture, Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+        if (Log.File != null) { Log.Add("placed " + placed + ", me " + Log.Describe(Handle)); Log.Add("Progman " + Log.Describe(Native.FindWindow("Progman", null))); Log.Tree(Native.FindWindow("Progman", null), "  "); }
     }
 
     int draws, hides;
@@ -252,9 +239,8 @@ static class Program {
     [STAThread]
     static int Main(string[] args) {
         if (args.Length == 2 && args[0] == "--hash") { File.WriteAllLines(args[1], Hashes()); return 0; } // to compare with the other versions
-        int log = Array.IndexOf(args, "--log"), way = Array.IndexOf(args, "--way");
+        int log = Array.IndexOf(args, "--log");
         if (log >= 0 && log + 1 < args.Length) Log.File = Path.GetFullPath(args[log + 1]);
-        if (way >= 0 && way + 1 < args.Length) Log.Way = int.Parse(args[way + 1]);
         bool first;
         using (new Mutex(true, "ClawdWallpaper", out first)) {
             if (!first) return 0;
