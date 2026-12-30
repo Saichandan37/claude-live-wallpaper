@@ -43,7 +43,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         for item in [pauseItem, loginItem, .separator(),
-                     NSMenuItem(title: "Add iPhone Wallpapers to Photos…", action: #selector(addToPhotos), keyEquivalent: ""), .separator(),
+                     NSMenuItem(title: "Add iPhone Wallpapers to Photos…", action: #selector(addToPhotos), keyEquivalent: ""),
+                     .separator(),
                      NSMenuItem(title: "Quit Clawd Wallpaper", action: #selector(quit), keyEquivalent: "")] {
             if item.action != nil { item.target = self }
             menu.addItem(item)
@@ -59,6 +60,20 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         t.tolerance = 0.008
         RunLoop.main.add(t, forMode: .common)
         timer = t
+        DispatchQueue.main.async { self.offerLogin() }
+    }
+
+    /// Asked once. Without it, the wallpaper is gone after a restart.
+    private func offerLogin() {
+        guard !UserDefaults.standard.bool(forKey: "askedAboutLogin") else { return }
+        UserDefaults.standard.set(true, forKey: "askedAboutLogin")
+        guard SMAppService.mainApp.status != .enabled else { return }
+        let a = NSAlert()
+        a.messageText = "Keep Clawd after a restart?"
+        a.informativeText = "Clawd Wallpaper can open by itself when you log in. You can change this in its menu at any time."
+        a.addButton(withTitle: "Open at Login"); a.addButton(withTitle: "Not Now")
+        NSApp.activate(ignoringOtherApps: true)
+        if a.runModal() == .alertFirstButtonReturn { toggleLogin() }
     }
 
     /// One window per display, under the desktop icons and on every Space.
@@ -104,7 +119,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             do {
                 let files = try await LivePhoto.exportAll(to: FileManager.default.temporaryDirectory.appendingPathComponent("ClawdWallpaper"))
                 try await LivePhoto.addToPhotos(files)
-                tell("Six Live Photos added to Photos", "With iCloud Photos on, they will reach your iPhone by themselves. Otherwise, AirDrop them from the Photos app. Then on the iPhone: Settings > Wallpaper > Add New Wallpaper > Live Photo. Set up one Lock Screen for each reaction you want.")
+                tell("Ten Live Photos added to Photos", "With iCloud Photos on, they will reach your iPhone by themselves. Otherwise, AirDrop them from the Photos app. Then on the iPhone: Settings > Wallpaper > Add New Wallpaper > Live Photo. Set up one Lock Screen for each reaction you want.")
             } catch { tell("Couldn't add the wallpaper", error.localizedDescription) }
         }
     }
@@ -151,11 +166,18 @@ if args.count == 7, args[1] == "--frame" { // --frame width height scale time fi
     let c = CGContext(data: nil, width: W * k * cols, height: H * k * rows, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
     c.interpolationQuality = .none
     let moments: [Scene.Act: [Double]] = [.butterfly: [1.8, 2.8, 5.6, 7.8, 8.6], .ball: [0.9, 2.05, 3.3, 5.1, 6.4], .bug: [1.5, 3.1, 3.9, 4.35, 5.2],
-                                          .star: [1.2, 2.05, 3.48, 5, 7], .saucer: [2, 3.8, 5.5, 6.7, 7.9], .rain: [1.8, 3.8, 5.8, 8.6, 10]]
+                                          .star: [1.2, 2.05, 3.48, 5, 7], .saucer: [2, 3.8, 5.5, 6.7, 7.9], .rain: [1.8, 3.8, 5.8, 8.6, 10],
+                                          .ghost: [1.7, 3, 4.2, 6.3, 8.2], .balloon: [1.5, 3.6, 5.4, 6.2, 7.6], .coffee: [1.5, 3.6, 4.9, 5.4, 8], .disco: [1.3, 3, 5.4, 7, 9]]
     for (r, act) in Scene.Act.allCases.enumerated() { for (i, m) in moments[act]!.enumerated() {
         c.draw(scene.render(Scene.start(of: act) + m), in: CGRect(x: i * W * k + 1, y: (rows - 1 - r) * H * k + 1, width: W * k - 2, height: H * k - 2))
     } }
     savePNG(c.makeImage()!, 1, args[5])
+} else if args.count == 2, args[1] == "--open-at-login" { // the same as the menu item, for scripts
+    do {
+        if SMAppService.mainApp.status != .enabled { try SMAppService.mainApp.register() }
+        UserDefaults.standard.set(true, forKey: "askedAboutLogin")
+        print("open at login:", SMAppService.mainApp.status == .enabled ? "on" : "not on, status \(SMAppService.mainApp.status.rawValue)")
+    } catch { print("failed:", error.localizedDescription); exit(1) }
 } else if args.count == 2, args[1] == "--bench" {
     let s = Scene(width: 512, height: 288), a = CACurrentMediaTime()
     for i in 0..<240 { _ = s.render(Double(i) / 24) }

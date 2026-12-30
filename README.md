@@ -1,15 +1,17 @@
 # Clawd Wallpaper
 
-A moving Mac wallpaper: the little Claude Code alien on plain black, reacting to whatever turns up. Six matching Live Photos are included for iPhone.
+A moving Mac wallpaper: the little Claude Code alien on plain black, reacting to whatever turns up. Ten matching Live Photos are included for iPhone.
 
 **[Website and download](https://saichandan37.github.io/claude-live-wallpaper/)**
 
-![Clawd reacting to a butterfly, a ball, a bug, a star, a UFO and rain](docs/demo.gif)
+![Clawd reacting to a butterfly, a ball, a bug, a star, a UFO, rain, a ghost, a balloon, a coffee and a disco ball](docs/demo.gif)
 
 | | | |
 |---|---|---|
 | ![Butterfly](docs/butterfly.png) | ![Beach ball](docs/ball.png) | ![Bug](docs/bug.png) |
 | ![Shooting star](docs/star.png) | ![UFO](docs/ufo.png) | ![Umbrella](docs/umbrella.png) |
+| ![Ghost](docs/ghost.png) | ![Balloon](docs/balloon.png) | ![Coffee](docs/coffee.png) |
+| ![Disco ball](docs/disco.png) | | |
 
 ## Mac
 
@@ -42,8 +44,10 @@ Some iOS versions show "Motion not available" for Live Photos made by software. 
 ## Code
 
 - `docs/`: the website. `./ClawdWallpaper/build.sh --release` refreshes its downloads
-- `ClawdWallpaper/Sources/Scene.swift`: the drawing and all six acts
+- `ClawdWallpaper/Sources/Scene.swift`: the drawing and all ten acts
 - `ClawdWallpaper/Sources/main.swift`: the Mac app
 - `ClawdWallpaper/Sources/LivePhoto.swift`: the iPhone export
+- `ClawdAndroid/` and `ClawdWindows/`: the same wallpaper for Android and Windows, still being tested
+- `THIRD-PARTY.md`: the license of the borrowed Live Photo data
 
 Unofficial fan project, not affiliated with or endorsed by Anthropic. Claude and its mascot belong to Anthropic.

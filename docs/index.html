@@ -37,7 +37,8 @@ section { padding-block: clamp(56px, 9vw, 104px); }
 .button:active { box-shadow: inset 0 4px #A9523A; }
 .hero small { display: block; margin-top: 18px; color: var(--soft); font-size: .9rem; }
 
-.acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 28px; margin: 40px 0 0; padding: 0; list-style: none; }
+.acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 40px 28px; margin: 40px 0 0; padding: 0; list-style: none; }
+.acts li { width: calc((100% - 56px) / 3); }
 .acts img { width: 100%; height: auto; }
 .acts h3 { margin: 6px 0 4px; }
 .acts p { font-size: .98rem; line-height: 1.5; }
@@ -56,11 +57,12 @@ footer p { font-size: .9rem; }
 footer p + p { margin-top: 8px; }
 
 @media (max-width: 800px) {
-  .acts { grid-template-columns: repeat(2, 1fr); gap: 32px 18px; }
+  .acts { gap: 32px 18px; }
+  .acts li { width: calc((100% - 18px) / 2); }
   .split { grid-template-columns: 1fr; }
   .phone { margin-inline: auto; }
 }
-@media (max-width: 460px) { .acts { grid-template-columns: 1fr; } }
+@media (max-width: 460px) { .acts li { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
 </head>
@@ -70,7 +72,7 @@ footer p + p { margin-top: 8px; }
     <div class="stage">
       <picture>
         <source srcset="star.png" media="(prefers-reduced-motion: reduce)">
-        <img src="demo.gif" width="512" height="288" alt="The orange Claude Code alien on a black background, reacting to a butterfly, a ball, a bug, a star, a UFO and rain">
+        <img src="demo.gif" width="512" height="288" alt="The orange Claude Code alien on a black background, reacting to a butterfly, a ball, a bug, a star, a UFO, rain, a ghost, a balloon, a coffee and a disco ball">
       </picture>
     </div>
     <div class="wrap">
@@ -93,6 +95,10 @@ footer p + p { margin-top: 8px; }
       <li><img src="site/star.png" width="840" height="540" loading="lazy" alt="Clawd holding up a glowing star"><h3>Catches a star</h3><p>One leap, one catch and a small dance.</p></li>
       <li><img src="site/ufo.png" width="840" height="540" loading="lazy" alt="A UFO beaming Clawd up"><h3>Gets abducted</h3><p>Only briefly. The UFO changes its mind.</p></li>
       <li><img src="site/umbrella.png" width="840" height="540" loading="lazy" alt="Clawd under a pink umbrella in the rain"><h3>Waits out the rain</h3><p>It sulks until it remembers the umbrella.</p></li>
+      <li><img src="site/ghost.png" width="840" height="540" loading="lazy" alt="A friendly ghost beside Clawd, with a heart"><h3>Meets a ghost</h3><p>A big scare, and then a new friend.</p></li>
+      <li><img src="site/balloon.png" width="840" height="540" loading="lazy" alt="Clawd floating up on a red balloon"><h3>Goes for a float</h3><p>A balloon carries it off. Then the balloon pops.</p></li>
+      <li><img src="site/coffee.png" width="840" height="540" loading="lazy" alt="Clawd sipping from a white coffee mug"><h3>Has a coffee</h3><p>The whole mug at once. Now it can't stand still.</p></li>
+      <li><img src="site/disco.png" width="840" height="540" loading="lazy" alt="Clawd dancing under a disco ball in colored light"><h3>Hits the dance floor</h3><p>The lights go down and Clawd dances.</p></li>
     </ul>
   </section>
 
@@ -121,7 +127,7 @@ footer p + p { margin-top: 8px; }
       <p>Don't want the Mac app? <a href="downloads/Clawd-Wallpaper-iPhone.zip" download>Download the Live Photo files</a> and drag them all into Photos on a Mac together.</p>
       <p class="note">Some iPhones may say "Motion not available" and show a still picture instead.</p>
     </div>
-    <div class="phone"><video src="site/iphone-Star.mov" poster="iphone.png" muted playsinline preload="metadata" aria-label="The six iPhone wallpapers, one after another"></video></div>
+    <div class="phone"><video src="site/iphone-Star.mov" poster="iphone.png" muted playsinline preload="metadata" aria-label="The ten iPhone wallpapers, one after another"></video></div>
   </section>
 </main>
 <footer>
@@ -131,7 +137,7 @@ footer p + p { margin-top: 8px; }
   </div>
 </footer>
 <script>
-  const video = document.querySelector('video'), clips = ['Star', 'Butterfly', 'Ball', 'Bug', 'UFO', 'Rain']
+  const video = document.querySelector('video'), clips = ['Star', 'Butterfly', 'Ball', 'Bug', 'UFO', 'Rain', 'Ghost', 'Balloon', 'Coffee', 'Disco']
   let n = 0
   const play = () => video.play().catch(() => {})
   video.addEventListener('ended', () => setTimeout(() => { video.src = `site/iphone-${clips[++n % clips.length]}.mov`; play() }, 900))

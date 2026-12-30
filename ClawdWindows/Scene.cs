@@ -8,10 +8,10 @@ namespace Clawd {
  * ClawdWindows/Scene.cs is made from this file by ClawdWindows/port.sh, so keep to what both languages share.
  */
 public sealed class Scene {
-    static readonly int BUTTERFLY = 0, BALL = 1, BUG = 2, STAR = 3, SAUCER = 4, RAIN = 5;
+    static readonly int BUTTERFLY = 0, BALL = 1, BUG = 2, STAR = 3, SAUCER = 4, RAIN = 5, GHOST = 6, BALLOON = 7, COFFEE = 8, DISCO = 9;
     static readonly int OPEN = 0, HAPPY = 1, WIDE = 2, SAD = 3, SHUT = 4;
-    static readonly double[] LENGTHS = {10, 8, 9, 8.5, 10, 11.5};
-    static readonly double REST = 3, CYCLE = 75;
+    static readonly double[] LENGTHS = {10, 8, 9, 8.5, 10, 11.5, 9.5, 10, 9, 10.5};
+    static readonly double REST = 3, CYCLE = 126;
     static readonly int BLACK = -16777216;
 
     public readonly int w, h;
@@ -48,13 +48,17 @@ public sealed class Scene {
         poseX = 0; lift = 0; squash = 0; armL = 4; armR = 4; lookX = 0; lookY = 0; eyes = OPEN; walking = false; dangling = false;
         double t = time % CYCLE, u = 0;
         int act = -1;
-        for (int a = 0; a < 6; a++) if (t >= start(a) && t < start(a) + LENGTHS[a]) { act = a; u = t - start(a); }
+        for (int a = 0; a < LENGTHS.Length; a++) if (t >= start(a) && t < start(a) + LENGTHS[a]) { act = a; u = t - start(a); }
         if (act == BUTTERFLY) butterfly(u);
         else if (act == BALL) ball(u);
         else if (act == BUG) bug(u);
         else if (act == STAR) star(u);
         else if (act == SAUCER) saucer(u);
         else if (act == RAIN) rain(u);
+        else if (act == GHOST) ghost(u);
+        else if (act == BALLOON) balloon(u);
+        else if (act == COFFEE) coffee(u);
+        else if (act == DISCO) disco(u);
         else { idle(); clawd(time); }
     }
 
@@ -182,8 +186,8 @@ public sealed class Scene {
         if (beam) {
             double on = ease(u, 2.9, 3.2);
             int from = sy(y - 2);
-            for (int py = from; py < floorY; py++) {
-                double v = (py - from) / (double) (floorY - from);
+            for (int py = lamp; py < floorY; py++) {
+                double v = (py - lamp) / (double) (floorY - lamp);
                 int half = (int) ((4 + 7 * v) * s);
                 for (int i = -half; i <= half; i++) if (((i + py + (int) (u * 12)) & 3) != 0) blend(sx(x) + i, py, 110, 255, 215, (0.36 - 0.2 * v) * on);
             }
@@ -228,6 +232,119 @@ public sealed class Scene {
             for (int j = bottom; j < sy(lift + 7); j++) for (int i = 0; i < M.imax(1, s / 2); i++) put(sx(poseX + 8) + i, j, 0xD8D8E8);
         }
         sprite(new string[] {".......wwww.........", "....wwwwwwwww.......", "...wwwwwwwwwwwwww...", ".wwwwwwwwwwwwwwwwww.", "wwwwwwwwwwwwwwwwwwww", "sssswwwwwwwwwwwsssss", ".ssssssssssssssssss."}, x, y);
+    }
+
+    /** A ghost sneaks up and says boo. It only wanted a friend. */
+    void ghost(double u) {
+        double boo = 2.8, away = ease(u, 7.6, 9.4);
+        bool friends = u > 5.4;
+        double x = edge * (1 - ease(u, 0, 2.4)) + 14 - 3 * hop(u, boo, 0.5, 1) + 5 * away, y = 9 + M.sin(u * 2.6) * 1.2 + 44 * away;
+        if (u < boo) { lookX = -1; lookY = u < 1.6 ? 0.4 : 0; }
+        else if (u < 3.4) { eyes = WIDE; lookX = 1; lookY = 0; armL = 0; armR = 0; }
+        else if (u < 4.7) { eyes = SHUT; squash = 1; armL = 2; armR = 2; }
+        else if (!friends) { lookX = 1; lookY = 0.3; }
+        else { eyes = u < 7.6 ? HAPPY : OPEN; toward(x, y); if (u < 6.6 || u > 7.8) armR = wave(u); }
+        lift = M.max(hop(u, boo, 0.5, 6), M.max(hop(u, 6.7, 0.4, 3), hop(u, 7.1, 0.4, 3)));
+        poseX = -5 * ease(u, boo, boo + 0.4) + 5 * ease(u, 7.8, 9) + (u > 3.4 && u < 4.7 ? M.sin(u * 45) * 0.25 : 0);
+        clawd(u);
+        glow(x, y, 11, 170, 190, 255, 0.22 * (1 - away));
+        string face1 = "wwwkkkwww", face2 = "wwkwwwkww";
+        if (u < boo) { face1 = "wwwwwwwww"; face2 = "wwwwkkwww"; }
+        else if (u < 3.6) face2 = "wwwkkkwww";
+        else if (friends) { face1 = "wrkwwwkrw"; face2 = "wwwkkkwww"; }
+        sprite(new string[] {"..wwwww..", ".wwwwwww.", "wwkwwwkww", "wwkwwwkww", face1, face2, "wwwwwwwws", "wwwwwwwss", (int) (u * 4) % 2 == 0 ? "ww.www.ss" : "w.www.wws"}, x, y);
+        if (u > boo && u < 3.6) sprite(new string[] {"yy", "yy", "yy", "..", "yy"}, poseX, 14 + lift);
+        double heart = u - 5.8;
+        if (heart > 0 && heart < 1.8) sprite(new string[] {".rr.rr.", "rrrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."}, 4.5, 17 + 4 * ease(heart, 0, 1.6));
+    }
+
+    /** A balloon carries Clawd off, and pops. */
+    void balloon(double u) {
+        double grab = 2.7, pop = 6.0, fall = 6.5, landed = 6.95;
+        double rise = 12 * ease(u, 3.1, 5.4) + (u > 3.1 ? M.sin(u * 2.4) * 0.6 * ease(u, 3.1, 4) : 0);
+        if (u < grab) toward(edge * (1 - ease(u, 0, grab)) + 8, 21);
+        else if (u < pop) { armR = 0; lift = M.max(0, rise); poseX = M.sin((u - 3.1) * 1.6) * 3 * ease(u, 3.1, 4.4); dangling = lift > 0.5; eyes = u < 4.2 ? WIDE : HAPPY; lookX = 0.4; lookY = 1; }
+        else if (u < landed) {
+            double q = M.max(0, (u - fall) / (landed - fall));
+            eyes = WIDE; lookX = 0; lookY = u < fall ? 1 : -1; armL = 0; armR = 0; dangling = true; lift = 12.58 * (1 - q * q); poseX = M.sin((pop - 3.1) * 1.6) * 3;
+        } else {
+            poseX = M.sin((pop - 3.1) * 1.6) * 3 * (1 - ease(u, 8.4, 9.4)); walking = u > 8.4 && u < 9.4;
+            squash = u < landed + 0.35 ? 1 : 0; eyes = u < landed + 0.35 ? SHUT : u < 8.3 ? SAD : HAPPY;
+        }
+        clawd(u);
+        double x = u < grab ? edge * (1 - ease(u, 0, grab)) + 8 : poseX + 8, y = u < grab ? 21 + 1.5 * M.sin(u * 2.2) * (1 - ease(u, 2.2, grab)) : lift + 21;
+        if (u < pop) {
+            int knot = sy(y - 5), a = (int) (4.2 * s), b = (int) (5.2 * s);
+            for (int j = knot; j < sy(y - 11.5); j++) put(sx(x + M.sin((j - knot) / (double) s + u * 3) * 0.4), j, 0xD8D8E8);
+            for (int j = -b; j <= b; j++) for (int i = -a; i <= a; i++) {
+                double d = (double) (i * i) / (a * a) + (double) (j * j) / (b * b);
+                if (d > 1) continue;
+                bool shine = M.abs(i / (double) s + 1.7) < 0.7 && M.abs(j / (double) s + 2.3) < 1.1;
+                put(sx(x) + i, sy(y) + j, shine ? 0xFFF6DC : shade(0xFF5D73, d > 0.62 && i + j > 0 ? 0.74 : 1));
+            }
+            rect(sx(x) - s / 2, knot, s, s, 0xC94659);
+        }
+        burst(x, 33.6, u - pop, 255, 110, 130, 18, 13);
+        burst(x - 13, 0.5, u - landed, 190, 190, 210, 10, 10);
+        burst(x - 3, 0.5, u - landed, 190, 190, 210, 10, 10);
+    }
+
+    /** Coffee. Clawd drinks it all, and then has rather a lot of energy. */
+    void coffee(double u) {
+        double toss = 4.6, go = 5.2, stop = 7.6, up = ease(u, 2.4, 3);
+        double x = edge * (1 - ease(u, 0, 1.9)) + 12, y = 3;
+        x = x - 12 * up;
+        y = y + 1.2 * up + (u > 3 && u < toss ? M.sin(u * 9) * 0.3 : 0);
+        if (u >= toss) { double q = u - toss; x = edge * q / 0.8; y = 4.2 + 30 * q - 30 * q * q; }
+        if (u < 2.4) { toward(x, y); lookY = -0.4; if (u > 1.9) lift = hop(u, 1.9, 0.4, 2); }
+        else if (u < toss) { eyes = u < 3 ? OPEN : HAPPY; armL = 3; armR = 3; lookX = 0; lookY = -0.6; }
+        else if (u < go) { eyes = WIDE; poseX = M.sin(u * 70) * 0.35; armL = wave(u * 3); armR = wave(u * 3); }
+        else if (u < stop) {
+            double q = (u - go) / (stop - go) * 4 * M.PI, way = M.cos(q) > 0 ? 1 : -1;
+            poseX = 15 * M.sin(q); walking = true; eyes = WIDE; lookX = way; lookY = 0; armL = 1; armR = 1;
+            for (int k = 1; k < 9; k++) for (int row = 0; row < 4; row++) add(poseX - way * (6 + k * 1.1), 2 + row * 2.4, 240, 151, 122, M.abs(M.cos(q)) * (0.6 - k * 0.065));
+        } else { eyes = HAPPY; lift = M.max(hop(u, 7.8, 0.4, 3), hop(u, 8.2, 0.4, 3)); if (lift > 0) { armL = 0; armR = 0; } }
+        clawd(u);
+        if (u < toss + 0.8) {
+            sprite(new string[] {".nnnn...", "wwwwwww.", "wwwwww.w", "wwrrww.w", "wwwwwww.", ".ssss..."}, x + 0.8, y);
+            if (u < 3) for (int k = 0; k < 12; k++) { double q = (u * 0.7 + k / 12.0) % 1; add(x + (k % 2 == 0 ? -1.2 : 0.8) + M.sin(q * 7 + k) * 0.7, y + 3.6 + q * 6, 230, 230, 240, 0.75 * (1 - q)); }
+        }
+        burst(0, 8, u - go, 255, 230, 150, 14, 13);
+    }
+
+    /** A mirror ball comes down, and Clawd can't help dancing. */
+    void disco(double u) {
+        double y = 30 + 40 * (1 - ease(u, 0, 1.8)) + 40 * ease(u, 8.4, 10), on = ease(u, 1.8, 2.4) * (1 - ease(u, 8, 8.5)), beat = (u - 2.2) * 2;
+        if (u < 2.2) { toward(0, y); if (u > 1.2) eyes = WIDE; }
+        else if (u < 8.2) {
+            bool side = (int) M.floor(beat) % 2 == 0, big = u > 5.2;
+            eyes = HAPPY; lift = M.abs(M.sin(beat * M.PI)) * (big ? 3.4 : 1.6); poseX = M.sin(beat * M.PI / 2) * (big ? 7 : 4);
+            armL = side ? 0 : 3; armR = side ? 3 : 0;
+            if (big && (int) M.floor(beat / 2) % 2 == 0) { armL = side ? 0 : 2; armR = side ? 0 : 2; }
+        } else { lookX = 0; lookY = u < 9.4 ? 1 : 0; squash = u > 9.6 && u < 10 ? 1 : 0; eyes = u > 9.6 ? HAPPY : OPEN; }
+        int[] lights = {0xFF5D73, 0x3EC6FF, 0xFFD23F, 0x6BE675};
+        if (on > 0) for (int k = 0; k < 4; k++) {
+            double aim = M.sin(u * 1.4 + k * 1.6) * 20;
+            int lamp = sy(y - 3), c = lights[k];
+            for (int py = lamp; py < floorY + s; py++) {
+                double v = (py - lamp) / (double) (floorY - lamp);
+                int half = (int) ((0.5 + 3 * v) * s), middle = sx(aim * v);
+                for (int i = -half; i <= half; i++) if (((i + py) & 3) != 0) blend(middle + i, py, c >> 16 & 255, c >> 8 & 255, c & 255, (0.42 - 0.2 * v) * on);
+            }
+        }
+        clawd(u);
+        int n = 4 * s;
+        int[] tiles = {0xC4BEEA, 0x7E76B8, 0xFFF6DC, 0x6FE8E0, 0x9FA9C6};
+        for (int j = 0; j < sy(y + 4); j++) put(sx(0), j, 0x7E76B8);
+        glow(0, y, 10, 200, 200, 255, 0.2);
+        for (int j = -n; j <= n; j++) for (int i = -n; i <= n; i++) if (i * i + j * j <= n * n) {
+            int tile = ((i + n) / s * 3 + (j + n) / s * 2 + (int) (u * 5)) % 5;
+            put(sx(0) + i, sy(y) + j, shade(tiles[tile], i + j > n ? 0.62 : 1));
+        }
+        if (on > 0.5) for (int k = 0; k < 4; k++) {
+            double q = (u * 0.35 + k / 4.0) % 1, x = (k % 2 == 0 ? -1 : 1) * (19 + 2 * M.sin(q * 6 + k));
+            if (q < 0.85) sprite(k < 2 ? new string[] {".yy", ".y.", ".y.", "yy.", "yy."} : new string[] {".cccc", ".c..c", ".c..c", "cc.cc", "cc.cc"}, x, 6 + q * 20);
+        }
     }
 
     // Clawd
@@ -321,6 +438,7 @@ public sealed class Scene {
             case 'v': return 0xC4BEEA;
             case 'V': return 0x7E76B8;
             case 's': return 0x9FA9C6;
+            case 'n': return 0x8A5A3C;
             default: return -1;
         }
     }

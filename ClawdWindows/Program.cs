@@ -255,7 +255,7 @@ static class Program {
             var scene = new Scene(size[0], size[1]);
             var frame = new byte[size[0] * size[1] * 4];
             using (var sha = SHA256.Create()) {
-                for (int i = 0; i <= 150; i++) { scene.render(i * 0.4987 + 0.013); Buffer.BlockCopy(scene.px, 0, frame, 0, frame.Length); sha.TransformBlock(frame, 0, frame.Length, null, 0); }
+                for (int i = 0; i <= 252; i++) { scene.render(i * 0.4987 + 0.013); Buffer.BlockCopy(scene.px, 0, frame, 0, frame.Length); sha.TransformBlock(frame, 0, frame.Length, null, 0); }
                 sha.TransformFinalBlock(frame, 0, 0);
                 yield return size[0] + "x" + size[1] + " " + BitConverter.ToString(sha.Hash).Replace("-", "").ToLowerInvariant();
             }
