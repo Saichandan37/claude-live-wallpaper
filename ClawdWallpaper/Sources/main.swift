@@ -119,7 +119,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             do {
                 let files = try await LivePhoto.exportAll(to: FileManager.default.temporaryDirectory.appendingPathComponent("ClawdWallpaper"))
                 try await LivePhoto.addToPhotos(files)
-                tell("Ten Live Photos added to Photos", "With iCloud Photos on, they will reach your iPhone by themselves. Otherwise, AirDrop them from the Photos app. Then on the iPhone: Settings > Wallpaper > Add New Wallpaper > Live Photo. Set up one Lock Screen for each reaction you want.")
+                tell("Twenty Live Photos added to Photos", "With iCloud Photos on, they will reach your iPhone by themselves. Otherwise, AirDrop them from the Photos app. Then on the iPhone: Settings > Wallpaper > Add New Wallpaper > Live Photo. Set up one Lock Screen for each reaction you want.")
             } catch { tell("Couldn't add the wallpaper", error.localizedDescription) }
         }
     }
@@ -167,7 +167,10 @@ if args.count == 7, args[1] == "--frame" { // --frame width height scale time fi
     c.interpolationQuality = .none
     let moments: [Scene.Act: [Double]] = [.butterfly: [1.8, 2.8, 5.6, 7.8, 8.6], .ball: [0.9, 2.05, 3.3, 5.1, 6.4], .bug: [1.5, 3.1, 3.9, 4.35, 5.2],
                                           .star: [1.2, 2.05, 3.48, 5, 7], .saucer: [2, 3.8, 5.5, 6.7, 7.9], .rain: [1.8, 3.8, 5.8, 8.6, 10],
-                                          .ghost: [1.7, 3, 4.2, 6.3, 8.2], .balloon: [1.5, 3.6, 5.4, 6.2, 7.6], .coffee: [1.5, 3.6, 4.9, 5.4, 8], .disco: [1.3, 3, 5.4, 7, 9]]
+                                          .ghost: [1.7, 3, 4.2, 6.3, 8.2], .balloon: [1.5, 3.6, 5.4, 6.2, 7.6], .coffee: [1.5, 3.6, 4.9, 5.4, 8], .disco: [1.3, 3, 5.4, 7, 9],
+                                          .cat: [1.4, 3.45, 5.9, 7.55, 8.8], .rocket: [1.4, 3.7, 4.9, 5.9, 8], .snow: [2, 4.2, 6, 6.35, 7.4], .bubbles: [1.8, 2.7, 3.8, 5.5, 7.2],
+                                          .flower: [0.4, 3.4, 5, 6.6, 8.2], .gift: [0.6, 3.3, 4.15, 6.2, 8.4], .fireworks: [1.3, 2, 3.3, 5, 7.9], .skate: [1.8, 3.4, 4.6, 4.85, 7.3],
+                                          .cake: [1.4, 3.4, 5.6, 6.6, 7.3], .night: [1.4, 3.4, 5.2, 7, 9]]
     for (r, act) in Scene.Act.allCases.enumerated() { for (i, m) in moments[act]!.enumerated() {
         c.draw(scene.render(Scene.start(of: act) + m), in: CGRect(x: i * W * k + 1, y: (rows - 1 - r) * H * k + 1, width: W * k - 2, height: H * k - 2))
     } }

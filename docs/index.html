@@ -37,8 +37,8 @@ section { padding-block: clamp(56px, 9vw, 104px); }
 .button:active { box-shadow: inset 0 4px #A9523A; }
 .hero small { display: block; margin-top: 18px; color: var(--soft); font-size: .9rem; }
 
-.acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 40px 28px; margin: 40px 0 0; padding: 0; list-style: none; }
-.acts li { width: calc((100% - 56px) / 3); }
+.acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 40px 24px; margin: 40px 0 0; padding: 0; list-style: none; }
+.acts li { width: calc((100% - 72px) / 4); }
 .acts img { width: 100%; height: auto; }
 .acts h3 { margin: 6px 0 4px; }
 .acts p { font-size: .98rem; line-height: 1.5; }
@@ -72,7 +72,7 @@ footer p + p { margin-top: 8px; }
     <div class="stage">
       <picture>
         <source srcset="star.png" media="(prefers-reduced-motion: reduce)">
-        <img src="demo.gif" width="512" height="288" alt="The orange Claude Code alien on a black background, reacting to a butterfly, a ball, a bug, a star, a UFO, rain, a ghost, a balloon, a coffee and a disco ball">
+        <img src="demo.gif" width="512" height="288" alt="The orange Claude Code alien on a black background, reacting to a butterfly, a ball, a bug, a star, a UFO, rain, a ghost, a balloon, a coffee, a disco ball, a cat, a rocket, snow, bubbles, a flower, a present, fireworks, a skateboard, a birthday cake and the moon">
       </picture>
     </div>
     <div class="wrap">
@@ -80,14 +80,16 @@ footer p + p { margin-top: 8px; }
       <p>A moving wallpaper with the little Claude Code alien. Things turn up, and it reacts.</p>
       <div class="actions">
         <a class="button" href="downloads/Clawd-Wallpaper-Mac.zip" download>Download for Mac</a>
+        <a href="https://claude.ai/artifact/Qc2wBnsaxFcQfFab8NaMJ6">Play with it on Claude</a>
         <a href="#iphone">Get the iPhone versions</a>
       </div>
       <small>Free. macOS 14 or later, Apple silicon or Intel. <a href="#install">How to open it the first time</a></small>
     </div>
   </section>
 
-  <section class="wrap">
+  <section class="wrap" id="animations">
     <h2>What Clawd does all day</h2>
+    <p style="margin-top:16px">All 20 animations. You can also <a href="https://claude.ai/artifact/Qc2wBnsaxFcQfFab8NaMJ6">pick one and play it live</a>.</p>
     <ul class="acts">
       <li><img src="site/butterfly.png" width="840" height="540" loading="lazy" alt="A blue butterfly above Clawd"><h3>Makes a friend</h3><p>A butterfly lands on its head. It holds still, then waves goodbye.</p></li>
       <li><img src="site/ball.png" width="840" height="540" loading="lazy" alt="A beach ball in the air over Clawd"><h3>Plays ball</h3><p>Three headers in a row, then one big knock out of sight.</p></li>
@@ -99,6 +101,16 @@ footer p + p { margin-top: 8px; }
       <li><img src="site/balloon.png" width="840" height="540" loading="lazy" alt="Clawd floating up on a red balloon"><h3>Goes for a float</h3><p>A balloon carries it off. Then the balloon pops.</p></li>
       <li><img src="site/coffee.png" width="840" height="540" loading="lazy" alt="Clawd sipping from a white coffee mug"><h3>Has a coffee</h3><p>The whole mug at once. Now it can't stand still.</p></li>
       <li><img src="site/disco.png" width="840" height="540" loading="lazy" alt="Clawd dancing under a disco ball in colored light"><h3>Hits the dance floor</h3><p>The lights go down and Clawd dances.</p></li>
+      <li><img src="site/cat.png" width="840" height="540" loading="lazy" alt="A gray cat asleep on Clawd's head"><h3>Hosts a cat</h3><p>It naps on Clawd's head, and Clawd daren't move.</p></li>
+      <li><img src="site/rocket.png" width="840" height="540" loading="lazy" alt="A small rocket lifting off beside Clawd"><h3>Launches a rocket</h3><p>It lands right there. Clawd finds the button.</p></li>
+      <li><img src="site/snow.png" width="840" height="540" loading="lazy" alt="A pile of snow on a shivering Clawd"><h3>Gets snowed on</h3><p>The pile grows until Clawd shakes it off.</p></li>
+      <li><img src="site/bubbles.png" width="840" height="540" loading="lazy" alt="Clawd popping bubbles"><h3>Pops bubbles</h3><p>Left, right, and one square on the head.</p></li>
+      <li><img src="site/flower.png" width="840" height="540" loading="lazy" alt="Clawd beside a red flower it has grown"><h3>Grows a flower</h3><p>It waters a seed, and wears what comes up.</p></li>
+      <li><img src="site/present.png" width="840" height="540" loading="lazy" alt="A toy on a spring bouncing out of a present"><h3>Opens a present</h3><p>Something springy is in there.</p></li>
+      <li><img src="site/fireworks.png" width="840" height="540" loading="lazy" alt="Fireworks above a cheering Clawd"><h3>Watches fireworks</h3><p>A whole show, just for Clawd.</p></li>
+      <li><img src="site/skateboard.png" width="840" height="540" loading="lazy" alt="Clawd in the air above a flipping skateboard"><h3>Goes skating</h3><p>It lands the kickflip, too.</p></li>
+      <li><img src="site/cake.png" width="840" height="540" loading="lazy" alt="Clawd singing beside a birthday cake with a candle"><h3>Has a birthday</h3><p>A song, a deep breath and a lot of confetti.</p></li>
+      <li><img src="site/moon.png" width="840" height="540" loading="lazy" alt="Clawd asleep under a yellow crescent moon"><h3>Goes to bed</h3><p>The moon comes up and Clawd nods off.</p></li>
     </ul>
   </section>
 
@@ -127,17 +139,17 @@ footer p + p { margin-top: 8px; }
       <p>Don't want the Mac app? <a href="downloads/Clawd-Wallpaper-iPhone.zip" download>Download the Live Photo files</a> and drag them all into Photos on a Mac together.</p>
       <p class="note">Some iPhones may say "Motion not available" and show a still picture instead.</p>
     </div>
-    <div class="phone"><video src="site/iphone-Star.mov" poster="iphone.png" muted playsinline preload="metadata" aria-label="The ten iPhone wallpapers, one after another"></video></div>
+    <div class="phone"><video src="site/iphone-Star.mov" poster="iphone.png" muted playsinline preload="metadata" aria-label="The 20 iPhone wallpapers, one after another"></video></div>
   </section>
 </main>
 <footer>
   <div class="wrap">
-    <p><a href="https://github.com/Saichandan37/claude-live-wallpaper">Code on GitHub</a></p>
+    <p><a href="https://claude.ai/artifact/Qc2wBnsaxFcQfFab8NaMJ6">Play with it on Claude</a> &nbsp; <a href="#animations">All 20 animations</a> &nbsp; <a href="https://github.com/Saichandan37/claude-live-wallpaper">Code on GitHub</a></p>
     <p>An unofficial fan project, not affiliated with or endorsed by Anthropic. Claude and its mascot belong to Anthropic.</p>
   </div>
 </footer>
 <script>
-  const video = document.querySelector('video'), clips = ['Star', 'Butterfly', 'Ball', 'Bug', 'UFO', 'Rain', 'Ghost', 'Balloon', 'Coffee', 'Disco']
+  const video = document.querySelector('video'), clips = ['Star', 'Butterfly', 'Ball', 'Bug', 'UFO', 'Rain', 'Ghost', 'Balloon', 'Coffee', 'Disco', 'Cat', 'Rocket', 'Snow', 'Bubbles', 'Flower', 'Present', 'Fireworks', 'Skateboard', 'Cake', 'Moon']
   let n = 0
   const play = () => video.play().catch(() => {})
   video.addEventListener('ended', () => setTimeout(() => { video.src = `site/iphone-${clips[++n % clips.length]}.mov`; play() }, 900))

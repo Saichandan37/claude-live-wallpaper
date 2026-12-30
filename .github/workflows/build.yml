@@ -26,7 +26,7 @@ jobs:
           Start-Process "ClawdWindows/Clawd Wallpaper.exe" -ArgumentList "--hash","$pwd\hash.txt" -Wait
           $diff = Compare-Object (Get-Content hash.txt) (Get-Content ClawdWindows/expected.txt)
           if ($diff) { $diff | Out-String | Write-Host; exit 1 }
-          "All 759 frames match."
+          "All 1548 frames match."
       - name: Runs behind the desktop icons
         shell: pwsh
         run: |

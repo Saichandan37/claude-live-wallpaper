@@ -8,7 +8,8 @@ final class Scene {
     typealias RGB = (r: Double, g: Double, b: Double)
     typealias Spot = (x: Double, y: Double)
 
-    enum Act: CaseIterable { case butterfly, ball, bug, star, saucer, rain, ghost, balloon, coffee, disco }
+    enum Act: CaseIterable { case butterfly, ball, bug, star, saucer, rain, ghost, balloon, coffee, disco,
+                             cat, rocket, snow, bubbles, flower, gift, fireworks, skate, cake, night }
     enum Eyes { case open, happy, wide, sad, shut }
 
     struct Pose {
@@ -39,7 +40,8 @@ final class Scene {
 
     static let rest = 3.0
     static func length(_ a: Act) -> Double {
-        switch a { case .butterfly: 10; case .ball: 8; case .bug: 9; case .star: 8.5; case .saucer: 10; case .rain: 11.5; case .ghost: 9.5; case .balloon: 10; case .coffee: 9; case .disco: 10.5 }
+        switch a { case .butterfly: 10; case .ball: 8; case .bug: 9; case .star: 8.5; case .saucer: 10; case .rain: 11.5; case .ghost: 9.5; case .balloon: 10; case .coffee: 9; case .disco: 10.5
+                   case .cat: 10; case .rocket: 10; case .snow: 11; case .bubbles: 9; case .flower: 10.5; case .gift: 9.5; case .fireworks: 11; case .skate: 9; case .cake: 10; case .night: 11 }
     }
     static let cycle = Act.allCases.reduce(0) { $0 + rest + length($1) }
     static func start(of act: Act) -> Double {
@@ -65,6 +67,16 @@ final class Scene {
         case .balloon: balloon(u)
         case .coffee: coffee(u)
         case .disco: disco(u)
+        case .cat: cat(u)
+        case .rocket: rocket(u)
+        case .snow: snow(u)
+        case .bubbles: bubbles(u)
+        case .flower: flower(u)
+        case .gift: gift(u)
+        case .fireworks: fireworks(u)
+        case .skate: skate(u)
+        case .cake: cake(u)
+        case .night: night(u)
         case nil: idle(); clawd(time)
         }
         return image()
@@ -329,6 +341,259 @@ final class Scene {
         } }
     }
 
+    /// A cat strolls in and decides that Clawd's head is a fine place for a nap.
+    private func cat(_ u: Double) {
+        let up = ease(u, 3.2, 3.7), down = ease(u, 7.3, 7.8), leave = ease(u, 7.9, 9.9)
+        let x = (edge * (1 - ease(u, 0, 2.6)) + 14) * (1 - up) - 14 * down - edge * leave
+        var y = 3.5 + 10 * up - 10 * down + hop(u, 3.2, 0.5, 6) + hop(u, 7.3, 0.5, 5)
+        let nap = u > 4.4 && u < 7.1, moving = u < 2.5 || u > 7.9
+        if u < 3.2 { toward(x, y) }
+        else if u < 4.4 { pose.eyes = .wide; pose.look.y = 1; pose.squash = u > 3.65 && u < 4 ? 1 : 0 }
+        else if u < 7.3 { pose.eyes = .happy }
+        else { toward(x, y); if u > 8.1 && u < 9.5 { pose.armL = wave(u) } }
+        y = y - pose.squash
+        clawd(u)
+        let walk = ["s...s......s", "sssss......s", "sksks.....ss", "ssrssssssss.", ".sssssssssw.", "..ssssssss..", "..s.s..s.s.."]
+        let step = ["s...s.....s.", "sssss......s", "sksks.....ss", "ssrssssssss.", ".sssssssssw.", "..ssssssss..", "...ss...ss.."]
+        let loaf = ["s...s.......", "sssss.......", "sssssssss...", "kkskksssssw.", "ssrssssssssw", ".sssssssssss", "..wwssssssss"]
+        sprite(nap ? loaf : moving && flip(u * 6) ? step : walk, x, y)
+        if nap { for k in 0..<2 {
+            let q = frac(u * 0.45 + Double(k) * 0.5)
+            if q < 0.8 { sprite(["vvv", ".v.", "vvv"], -9 - 4 * q, 16 + 11 * q) }
+        } }
+        let heart = u - 5.2
+        if heart > 0 && heart < 1.7 { sprite([".r.r.", "rrrrr", "rrrrr", ".rrr.", "..r.."], 9.5, 11 + 5 * ease(heart, 0, 1.6)) }
+    }
+
+    /// A little rocket lands. Clawd finds the button.
+    private func rocket(_ u: Double) {
+        let press = 4.4, go = 5.3, fly = max(0, u - go), land = ease(u, 0, 2.6)
+        var x = 15.0, y = 5.5 + 44 * (1 - land) + 9 * fly * fly
+        let burning = u < 2.6 || u > press + 0.2
+        if u < 2.8 { toward(x, y); if u > 1.4 { pose.eyes = .wide } }
+        else if u < press { pose.x = 2.2 * ease(u, 2.9, 3.6); pose.walking = u > 2.9 && u < 3.6; pose.look.x = 1; pose.armR = u > 4 ? 3 : 4 }
+        else if u < 6.6 { pose.x = 2.2 - 6.2 * ease(u, press + 0.2, go); pose.eyes = u < go ? .wide : .shut; pose.look.x = 1; pose.armL = 1; pose.armR = 1; pose.squash = u > go ? 1 : 0 }
+        else { pose.x = -4 + 4 * ease(u, 8.4, 9.4); pose.walking = u > 8.4 && u < 9.4; pose.look.x = 0.4; pose.look.y = u < 8.4 ? 1 : 0; pose.eyes = u < 7.2 ? .wide : .happy; if u > 7.2 && u < 8.6 { pose.armR = wave(u) } }
+        if u > press + 0.2 && u < 6.4 { x = x + sin(u * 60) * 0.3; pose.x = pose.x + sin(u * 50) * 0.2 }
+        if burning { glow(x, max(2, y - 6), 12, 255, 150, 60, 0.4 * (1 - ease(y, 46, 60))) }
+        clawd(u)
+        if burning && y < 70 {
+            for k in 0..<26 {
+                let q = frac(u * 2.6 + Scene.hash(k, 21)), side = (Scene.hash(k, 22) - 0.5) * (2.5 + 5 * q), fy = y - 5.5 - 9 * q
+                if fy > 0 { add(x + side, fy, 255, 220 - 130 * q, 110 - 80 * q, 1 - q) }
+            }
+            if y > 6.9 { sprite(flip(u * 14) ? ["oyyo", ".yy.", ".oo."] : [".yy.", "oyyo", ".o.."], x, y - 6.5) }
+        }
+        sprite(["...r...", "..rrr..", ".wwwww.", ".wuuuw.", ".wuuuw.", ".wwwww.", ".wwrww.", "rwwrwwr", "rwwwwwr", "r.aaa.r"], x, y)
+        let smoke = u - go + 0.5
+        if smoke > 0 && smoke < 2.4 { for k in 0..<40 {
+            let way = flip(Double(k)) ? 1.0 : -1.0, far = (2 + 15 * Scene.hash(k, 23)) * ease(smoke, 0, 1.8)
+            add(15 + way * far, 0.5 + 5 * Scene.hash(k, 24) * ease(smoke, 0, 2), 190, 190, 205, 0.8 * (1 - smoke / 2.4))
+        } }
+        if u > 6 && u < 9 { let q = (u - 6) / 3; for k in 0..<3 { twinkle(15 + Double(k) * 2.2 - 2, 39 + Double(k) * 1.5, (1 - q) * (flip(u * 5 + Double(k)) ? 1 : 0.4)) } }
+    }
+
+    /// Snow piles up on Clawd's head until it has had enough.
+    private func snow(_ u: Double) {
+        let shake = 6.2, pile = ease(u, 2, 6) * (1 - ease(u, shake, shake + 0.25)), drift = ease(u, 2, 6.5) * (1 - ease(u, 9.4, 10.8))
+        if u < 2.2 { pose.look.x = sin(u * 2) * 0.6; pose.look.y = 1 }
+        else if u < shake { pose.eyes = u < 3.4 ? .happy : .sad; if u > 3.6 { pose.x = sin(u * 42) * 0.25; pose.armL = 5; pose.armR = 5 } }
+        else if u < 7 { pose.eyes = .shut; pose.x = sin(u * 30) * 1.4; pose.armL = 1; pose.armR = 1 }
+        else { pose.eyes = .happy; pose.lift = max(hop(u, 7.2, 0.45, 4), hop(u, 7.8, 0.45, 4)); if pose.lift > 0 { pose.armL = 0; pose.armR = 0 } }
+        clawd(u)
+        for k in 0..<60 {
+            let period = 3.2 + 2 * Scene.hash(k, 31), q = u / period + Scene.hash(k, 32), fall = frac(q), born = u - fall * period
+            let fx = (Scene.hash(k, 33) - 0.5) * 2 * (edge - 8) + sin(u * 1.3 + Double(k)) * 1.5, fy = 46 * (1 - fall)
+            let blocked = abs(fx - pose.x) < 6 && fy < 10 + pose.lift + 4 * pile
+            if born > -2 && born < 6.4 && !blocked { add(fx, fy, 225, 235, 255, 0.9); if k % 3 == 0 { add(fx + 0.5, fy, 225, 235, 255, 0.9); add(fx, fy + 0.5, 225, 235, 255, 0.9); add(fx + 0.5, fy + 0.5, 225, 235, 255, 0.9) } }
+        }
+        for k in 0..<5 {
+            let row = Double(k), tall = 5 * pile, wide = 12 - 2.4 * row
+            if tall > row + 0.4 { for i in 0..<Int((wide * 2).rounded(.up)) { let c = Double(i); add(pose.x - wide / 2 + c / 2, 10.5 + row + pose.lift, 240, 245, 255, 1); add(pose.x - wide / 2 + c / 2, 11 + row + pose.lift, 240, 245, 255, 1) } }
+        }
+        for k in 0..<96 {
+            let c = Double(k), fx = (c - 48) / 2, tall = 2.4 * drift * (0.75 + 0.25 * sin(c * 0.31)) * (1 - abs(c - 48) / 48)
+            for j in 0..<5 { let r = Double(j); if r / 2 < tall - 0.2 { add(fx, r / 2 - 0.5, 215, 225, 250, 1) } }
+        }
+        burst(-3, 13, u - shake, 235, 240, 255, 26, 15)
+        burst(4, 12, u - shake - 0.15, 235, 240, 255, 26, 17)
+    }
+
+    /// Bubbles. They have to be popped.
+    private func bubbles(_ u: Double) {
+        let big = ["..ccc..", ".c...c.", "c.w...c", "c.....c", "c.....c", ".c...c.", "..ccc.."], small = [".cc.", "c.wc", "c..c", ".cc."]
+        let first = 2.6, second = 3.7, last = 6.1
+        if u < first { toward(10, 12); pose.armR = u > first - 0.2 ? 1 : 4 }
+        else if u < second { toward(-10, 12); pose.armL = u > second - 0.2 ? 1 : 4; pose.eyes = u < first + 0.4 ? .happy : .open }
+        else if u < last { pose.look.x = 0; pose.look.y = 1; pose.eyes = u > 5 ? .wide : u < second + 0.4 ? .happy : .open }
+        else if u < 6.8 { pose.eyes = .shut; pose.squash = 1 }
+        else { pose.eyes = .happy; pose.lift = max(hop(u, 7, 0.45, 4), hop(u, 7.6, 0.45, 4)); if pose.lift > 0 { pose.armL = 0; pose.armR = 0 } }
+        clawd(u)
+        for k in 0..<14 {
+            let born = 0.2 + 0.42 * Double(k), age = u - born, way = flip(Double(k)) ? 1.0 : -1.0
+            let bx = way * (13 + 9 * Scene.hash(k, 41)) + sin(age * 1.8 + Double(k)) * 1.6, by = age * (6 + 3 * Scene.hash(k, 42)) - 3
+            if age > 0 && by < 50 { sprite(k % 3 == 0 ? big : small, bx, by) }
+        }
+        if u < first { sprite(small, 11 + 12 * (1 - ease(u, 0.6, first)), 9 + 10 * (1 - ease(u, 0.6, first))) }
+        if u < second { sprite(small, -11 - 14 * (1 - ease(u, 1, second)), 9 + 12 * (1 - ease(u, 1, second))) }
+        if u > 1.5 && u < last { sprite(big, 3 * sin(u * 1.7) * (1 - ease(u, 5, last)), 14 + 34 * (1 - ease(u, 1.5, last))) }
+        burst(11, 9, u - first, 130, 235, 230, 10, 6)
+        burst(-11, 9, u - second, 130, 235, 230, 10, 6)
+        burst(0, 14, u - last, 130, 235, 230, 18, 11)
+    }
+
+    /// Clawd waters a seed, and wears what comes up.
+    private func flower(_ u: Double) {
+        let grow = ease(u, 4, 6), bloom = ease(u, 5.7, 6.2), pick = ease(u, 7, 7.5), gone = ease(u, 9.2, 10.4)
+        let watering = u > 2.2 && u < 4.8
+        let canX = 9.5 + 26 * (1 - ease(u, 0.9, 2)) + 30 * ease(u, 4.9, 6), x = 15 - 15 * pick - (edge + 4) * gone, y = 12.5 * pick + 12 * gone + hop(u, 7, 0.5, 5)
+        if u < 0.9 { toward(15, 20 * (1 - u)) }
+        else if u < 4.9 { pose.look.x = 1; pose.look.y = -0.3; pose.armR = u > 2 ? 3 : 4 }
+        else if u < 7 { toward(15, 9); pose.eyes = u > 5.8 ? .happy : .wide }
+        else if u < 9.2 { pose.eyes = .happy; pose.lift = u > 7.8 ? abs(sin((u - 7.8) * .pi / 0.7)) * 1.6 : 0; pose.armR = u < 7.6 ? 0 : 4 }
+        else { toward(x, y + 6); pose.eyes = u < 9.8 ? .wide : .open; pose.armL = u > 9.6 ? wave(u) : 4 }
+        clawd(u)
+        if u < 0.75 { sprite(["nn", "nn"], 15, 1 + 40 * (1 - u / 0.75)) }
+        else if u < 7 { sprite([".nnnn.", "nnnnnn"], 15, 0.5) }
+        if u > 0.9 && u < 6 { sprite(watering ? ["..uuu...", ".u...u..", "uuuuuuu.", ".uuuuuuu", "..uuuu.w"] : ["..uuu...", ".u...u.w", "uuuuuuww", "uuuuuu..", "uuuuuu.."], canX, 9 + 0.4 * sin(u * 3)) }
+        if watering { for k in 0..<12 {
+            let q = frac(u * 1.7 + Scene.hash(k, 51)); add(13.6 + 2.6 * q + Scene.hash(k, 52), 6.5 - 6 * q, 110, 180, 255, 0.95)
+        } }
+        let root = pick > 0 ? y + pose.lift : 0, tall = pick > 0 ? 9 - 6 * pick : 9 * grow
+        for k in 0..<18 { let c = Double(k); if c / 2 < tall { add(x - 0.25, root + c / 2 + 0.5, 47, 168, 79, 1); add(x + 0.25, root + c / 2 + 0.5, 47, 168, 79, 1) } }
+        if grow > 0.5 && pick < 0.5 { sprite(["GG...GG", ".GG.GG.", "..G.G.."], x, root + 3) }
+        if grow > 0 && bloom < 0.4 { sprite([".G.", "GGG"], x, root + tall + 1) }
+        else if bloom >= 0.4 { sprite(["..rrr..", ".rrrrr.", "rryyyrr", "rryyyrr", "rryyyrr", ".rrrrr.", "..rrr.."], x, root + tall + 2) }
+        burst(15, 11, u - 5.95, 255, 150, 170, 16, 10)
+        if gone > 0 { for k in 0..<10 { let c = Double(k); add(x + 5 + c * 1.6, y + 5 + sin(u * 6 + c) * 1.5, 220, 230, 245, 0.5 * (1 - c / 10) * (1 - gone)) } }
+    }
+
+    /// A present! Something springy is in it.
+    private func gift(_ u: Double) {
+        let open = 4.0, since = max(0, u - open), away = ease(u, 7.4, 9.4)
+        let box = 14 + (edge + 6) * away, jump = away > 0 && away < 1 ? abs(sin((u - 7.4) * 5)) * 3.5 : 0
+        let drop = u < 1.1 ? 46 * (1 - (u / 1.1) * (u / 1.1)) : hop(u, 1.1, 0.5, 5) + hop(u, 1.6, 0.3, 1.5), y = 4.5 + drop + jump
+        let spring = u > open ? 9 + 5 * sin(since * 13) / (1 + since * 3) : 0
+        if u < 1.9 { toward(14, y); if u > 0.6 { pose.eyes = .wide }; pose.squash = u > 1.1 && u < 1.3 ? 1 : 0 }
+        else if u < open { pose.x = 1.6 * ease(u, 2, 2.6); pose.walking = u < 2.6; pose.look.x = 1; pose.eyes = u < 3 ? .open : .happy; pose.armR = u > 3.1 ? wave(u * 1.5) + 1 : 4 }
+        else if u < 5.2 { pose.eyes = .wide; pose.look.x = 1; pose.look.y = 0.6; pose.armL = 0; pose.armR = 0; pose.lift = hop(u, open, 0.55, 7); pose.x = 1.6 - 5 * ease(u, open, open + 0.5) }
+        else { pose.x = -3.4 + 3.4 * ease(u, 8.4, 9.2); pose.walking = u > 8.4 && u < 9.2; pose.eyes = .happy; pose.lift = max(hop(u, 5.5, 0.4, 3), hop(u, 6, 0.4, 3)); if u > 7.4 && u < 8.6 { pose.armR = wave(u) } }
+        clawd(u)
+        if u > open {
+            for k in 0..<36 { let c = Double(k); if c / 2.4 < spring { add(box + sin(c * 0.9) * 1.8, y + 3 + c / 2.4, 200, 205, 225, 1); add(box + sin(c * 0.9) * 1.8 + 0.5, y + 3 + c / 2.4, 159, 169, 198, 1) } }
+            sprite(["..r.r.r..", ".yyyyyyy.", "yykyyykyy", "yykyyykyy", "yyyyyyyyy", "yrkyyykry", ".yykkkyy.", "..yyyyy.."], box + sin(since * 9) / (1 + since), y + 7 + spring)
+        }
+        sprite(["pppprpppp", "pppprpppp", "rrrrrrrrr", "pppprpppp", "pppprpppp", "pppprpppp"], box, y - 1)
+        let lid = since * since * 34
+        if u < open + 1.4 { sprite([".rr...rr.", "..rr.rr..", "bbbbrbbbb", "bbbbrbbbb"], box + since * 14, y + 4 + since * 34 - lid + (u > 3.1 && u < open ? abs(sin(u * 16)) * 0.8 : 0)) }
+        burst(14, 10, u - open, 255, 215, 110, 22, 15)
+        burst(14, 12, u - open - 0.1, 110, 235, 230, 18, 19)
+    }
+
+    /// Fireworks, just for Clawd.
+    private func fireworks(_ u: Double) {
+        let when: [Double] = [1.6, 2.9, 4.1, 5.2, 6.1, 6.9, 7.5, 7.7], spot: [Double] = [-13, 14, -5, -17, 16, 1, -12, 12], high: [Double] = [30, 33, 37, 27, 29, 35, 34, 31]
+        let red: [Double] = [255, 110, 255, 120, 255, 255, 110, 200], green: [Double] = [93, 235, 210, 230, 130, 246, 200, 140], blue: [Double] = [115, 230, 63, 120, 200, 220, 255, 255]
+        var now = 0
+        for k in 0..<8 { if u > when[k] - 0.8 { now = k } }
+        if u < 8.8 { toward(spot[now], high[now] - 4); pose.eyes = u < 3.2 ? .wide : u > 6.9 ? .happy : .open }
+        else { pose.eyes = .happy }
+        if u > 2.9 && u < 3.2 { pose.squash = 1 }
+        pose.lift = max(hop(u, 7.6, 0.5, 5), max(hop(u, 8.2, 0.5, 5), hop(u, 9.4, 0.4, 2)))
+        if pose.lift > 0 || (u > 5.2 && u < 7) { pose.armL = 0; pose.armR = 0 }
+        for k in 0..<8 { let q = u - when[k]; if q > 0 && q < 0.7 { glow(spot[k], high[k], 15, red[k], green[k], blue[k], 0.35 * (1 - q / 0.7)) } }
+        clawd(u)
+        for k in 0..<8 {
+            let q = u - when[k], x = spot[k], y = high[k], r = red[k], g = green[k], b = blue[k]
+            if q > -0.8 && q < 0 {
+                let t = (q + 0.8) / 0.8, height = y * (1 - (1 - t) * (1 - t))
+                for i in 0..<7 { let c = Double(i); if height - c * 0.8 > 0 { add(x, height - c * 0.8, 255, 225, 150, 1 - c / 7) } }
+            }
+            if q > 0 && q < 2 { for i in 0..<48 {
+                let c = Double(i), ring = Double(i % 3), a = c / 48 * 2 * .pi, far = (5 + 4 * ring) * (1 - pow(1 - min(1, q / 1.1), 3)), sag = 3.2 * q * q
+                for j in 0..<3 { let d = Double(j), reach = far * (1 - d * 0.09); add(x + cos(a) * reach, y + sin(a) * reach - sag, r, g, b, (1 - q / 2) * (1 - d * 0.3)) }
+                if q > 0.8 && Scene.hash(i, 61) > 0.6 && flip(u * 9 + Double(i)) { add(x + cos(a) * far, y + sin(a) * far - sag, 255, 250, 230, 1 - q / 2) }
+            } }
+        }
+    }
+
+    /// A skateboard rolls by, and Clawd turns out to be rather good at it.
+    private func skate(_ u: Double) {
+        let on = 2.2, trick = 4.4, off = 6.9
+        var ride = 13 * sin((u - 2.6) * .pi / 2.15), jump = hop(u, trick, 0.9, 13), board = 0.0
+        let riding = u > on + 0.4 && u < off
+        if u < on + 0.4 { board = -(edge + 4) * (1 - ease(u, 0, on)); toward(board, 2); pose.eyes = u > 1.5 ? .wide : .open; pose.lift = hop(u, on, 0.4, 5) + 2.5 * ease(u, on, on + 0.3); if u > on { pose.armL = 1; pose.armR = 1 } }
+        else if riding {
+            pose.x = ride; board = ride; pose.lift = 2.5 + jump; pose.eyes = u > trick - 0.2 && u < trick + 1 ? .wide : .happy; pose.look.x = cos((u - 2.6) * .pi / 2.15) > 0 ? 0.7 : -0.7
+            pose.armL = jump > 0 ? 0 : 2 + sin(u * 7); pose.armR = jump > 0 ? 0 : 2 - sin(u * 7); pose.squash = (u > trick - 0.25 && u < trick) || (u > trick + 0.9 && u < trick + 1.1) ? 1 : 0
+        } else {
+            let q = u - off; pose.x = 13 * sin((off - 2.6) * .pi / 2.15) * (1 - ease(u, off + 0.4, off + 1)); board = pose.x + edge * q / 1.1 + 30 * q * q
+            pose.lift = u < off + 0.4 ? 2.5 * (1 - q / 0.4) + hop(u, off, 0.4, 4) : hop(u, 8.1, 0.4, 3); pose.look.x = u < 8 ? 1 : 0; pose.eyes = u > 7.6 ? .happy : .open; if u > 7.4 && u < 8.4 { pose.armR = wave(u) }
+        }
+        if riding && jump == 0 { for k in 1..<9 { let c = Double(k), way = pose.look.x > 0 ? 1.0 : -1.0, speed = abs(cos((u - 2.6) * .pi / 2.15)); for j in 0..<3 { let d = Double(j); add(pose.x - way * (8 + c * 1.2), 4 + d * 2.6, 240, 151, 122, speed * (0.5 - c * 0.055)) } } }
+        clawd(u)
+        let height = jump * 0.75
+        let flat = ["r............r", ".cccccccccccc.", "..ww......ww..", "..ww......ww.."], thin = ["..............", "vvvvvvvvvvvvvv", "..............", ".............."], under = ["..ww......ww..", ".oooooooooooo.", "r............r", ".............."]
+        let turn = (u - trick) / 0.9 * 2
+        sprite(jump > 0 && turn > 0.3 && turn < 1.7 ? (turn < 0.6 || turn > 1.4 ? thin : under) : flat, board, 1.5 + height)
+        burst(pose.x - 6, 0.5, u - trick - 0.9, 255, 220, 130, 10, 8)
+        burst(pose.x + 6, 0.5, u - trick - 0.9, 255, 220, 130, 10, 8)
+        if jump > 9 { for k in 0..<4 { let c = Double(k); twinkle(pose.x - 12 + c * 8, 24 + sin(c * 2) * 4, 0.9) } }
+    }
+
+    /// It is Clawd's birthday. One deep breath, and a wish.
+    private func cake(_ u: Double) {
+        let blow = 5.4, arrive = ease(u, 0, 2), x = 14 + edge * (1 - arrive) + (edge + 6) * ease(u, 8.6, 10), y = 5.0
+        let lit = u < blow + 0.35
+        if u < 2.2 { toward(x, y); if u > 1.2 { pose.eyes = .wide } }
+        else if u < 4.6 { pose.eyes = .happy; pose.x = sin(u * 5) * 1.5; pose.armL = flip(u * 1.6) ? 2 : 4; pose.armR = flip(u * 1.6) ? 4 : 2 }
+        else if u < blow { pose.eyes = .shut; pose.x = -1.5 * ease(u, 4.6, 5.2); pose.lift = 0; pose.armL = 3; pose.armR = 3 }
+        else if u < 6 { pose.eyes = .shut; pose.look.x = 1; pose.x = -1.5 + 3.5 * ease(u, blow, blow + 0.2); pose.squash = 1 }
+        else { pose.eyes = .happy; pose.x = 2 * (1 - ease(u, 6, 6.6)); pose.lift = max(hop(u, 6.2, 0.45, 5), max(hop(u, 6.8, 0.45, 5), hop(u, 7.4, 0.45, 3))); if pose.lift > 0 { pose.armL = 0; pose.armR = 0 } else if u > 8.6 { pose.armR = wave(u) } }
+        if lit { glow(x, y + 7.5, 12, 255, 180, 80, 0.35 + 0.06 * sin(u * 17)) }
+        clawd(u)
+        if lit { sprite(flip(u * 7) ? [".y.", "yyy", ".o."] : ["y..", "yyy", ".o."], x + (u > blow ? 0.7 : 0), y + 7.5) }
+        sprite([".....u.....", ".....w.....", ".....u.....", ".mmmmmmmmm.", "mmmwmmmwmmm", "wmwwwmwwwmw", "nnnnnnnnnnn", "mmmmmmmmmmm", "nnnnnnnnnnn", "wwwwwwwwwww"], x, y + 1)
+        if u > 2.2 && u < 4.6 { for k in 0..<2 {
+            let c = Double(k), q = frac(u * 0.6 + c / 2)
+            if q < 0.85 { sprite(k == 0 ? [".yy", ".y.", ".y.", "yy.", "yy."] : [".cccc", ".c..c", ".c..c", "cc.cc", "cc.cc"], -11 - 3 * c - 2 * q, 10 + 14 * q) }
+        } }
+        if u > blow && u < blow + 0.5 { for k in 0..<14 { let c = Double(k), q = (u - blow) / 0.5; add(8 + c * 0.6 * q + 1, 7 + sin(c * 3) * 0.9 + 5 * q * c / 14, 225, 235, 250, 0.8 * (1 - q)) } }
+        let smoke = u - blow - 0.35
+        if smoke > 0 && smoke < 1.4 { for k in 0..<8 { let c = Double(k); add(x + sin(c + u * 4) * 0.7, y + 6.5 + c * smoke, 170, 170, 185, 0.7 * (1 - smoke / 1.4)) } }
+        let party = u - 6
+        if party > 0 && party < 3.4 { for k in 0..<60 {
+            let c = Double(k), cx = (Scene.hash(k, 71) - 0.5) * 44 + sin(party * 3 + c) * 1.4, cy = 42 - party * (12 + 7 * Scene.hash(k, 72)) + 10 * Scene.hash(k, 73)
+            let kind = k % 4
+            let r: Double = kind == 0 ? 255 : kind == 1 ? 62 : kind == 2 ? 255 : 107
+            let g: Double = kind == 0 ? 93 : kind == 1 ? 198 : kind == 2 ? 210 : 230
+            let b: Double = kind == 0 ? 115 : kind == 1 ? 255 : kind == 2 ? 63 : 117
+            if cy > 0 && cy < 42 { add(cx, cy, r, g, b, 1); if flip(party * 6 + c) { add(cx + 0.5, cy, r, g, b, 1) } else { add(cx, cy + 0.5, r, g, b, 1) } }
+        } }
+    }
+
+    /// The moon comes up. Clawd can't keep its pose.eyes open.
+    private func night(_ u: Double) {
+        let rise = ease(u, 0, 3), set = ease(u, 8, 10.4), mx = 17 + (edge - 8) * (1 - rise) - (edge + 24) * set, my = 20 + 14 * rise - 10 * set
+        let dark = ease(u, 0.8, 2.6) * (1 - ease(u, 8.4, 9.8))
+        let asleep = u > 4.2 && u < 8.4
+        if u < 2.6 { toward(mx, my) }
+        else if u < 4.2 { let yawn = u > 3 && u < 3.7; pose.eyes = yawn || flip(u * 2.2) ? .shut : .open; pose.armL = yawn ? 1 : 4; pose.armR = yawn ? 1 : 4; pose.lift = 0; pose.squash = u > 3.7 ? 1 : 0 }
+        else if asleep { pose.eyes = .shut; pose.squash = sin(u * 2.2) > 0 ? 1 : 0; pose.armL = 5; pose.armR = 5 }
+        else { pose.eyes = u < 9 ? .wide : .happy; pose.lift = max(hop(u, 8.5, 0.4, 3), hop(u, 9.6, 0.45, 4)); if pose.lift > 0 { pose.armL = 0; pose.armR = 0 } }
+        for k in 0..<26 {
+            let stars = (Scene.hash(k, 81) - 0.5) * 2 * (edge - 10), high = 16 + 28 * Scene.hash(k, 82), shine = 0.55 + 0.45 * sin(u * (1.5 + Scene.hash(k, 83) * 2) + Double(k))
+            if abs(stars - mx) > 7 || abs(high - my) > 7 { if k % 5 == 0 { twinkle(stars, high, dark * shine) } else { add(stars, high, 200, 210, 255, dark * shine * 0.8) } }
+        }
+        glow(mx, my, 14, 255, 236, 170, 0.28)
+        clawd(u)
+        sprite(["...yyyy..", ".yyyy....", ".yyy.....", "yyyy.....", "yyyy.....", "yyyy....y", ".yyyy..yy", ".yyyyyyy.", "...yyyy.."], mx, my)
+        if asleep { for k in 0..<3 {
+            let c = Double(k), q = frac(u * 0.4 + c / 3)
+            if q < 0.9 && u - q / 0.4 > 3.9 { sprite(q < 0.4 ? ["vvv", ".v.", "vvv"] : ["vvvv", "..v.", ".v..", "vvvv"], 8 + 6 * q + sin(q * 9), 12 + 15 * q) }
+        } }
+    }
+
     // MARK: Clawd
 
     private func clawd(_ u: Double) {
@@ -376,6 +641,8 @@ final class Scene {
         let q = (u - start) / length
         return q > 0 && q < 1 ? 4 * q * (1 - q) * height : 0
     }
+    private func flip(_ t: Double) -> Bool { Int(floor(t)) % 2 == 0 }
+    private func frac(_ t: Double) -> Double { t - floor(t) }
     private func wave(_ u: Double) -> Double { Int(floor(u * 6)) % 2 == 0 ? 0 : 2 }
     /// Which way the eyes turn to watch a spot.
     private func toward(_ p: Spot) -> Spot {
@@ -431,8 +698,16 @@ final class Scene {
     }
     private static let palette: [Character: UInt32] = [
         "p": 0x6E8BFF, "b": 0xC9D6FF, "k": 0x2A2440, "g": 0x2FA84F, "G": 0x6BE675, "r": 0xFF5D73, "y": 0xFFD23F, "w": 0xFFF6DC,
-        "c": 0x6FE8E0, "v": 0xC4BEEA, "V": 0x7E76B8, "s": 0x9FA9C6, "n": 0x8A5A3C,
+        "c": 0x6FE8E0, "v": 0xC4BEEA, "V": 0x7E76B8, "s": 0x9FA9C6, "n": 0x8A5A3C, "o": 0xFF9A3D, "u": 0x3EC6FF, "m": 0xFF9EC4, "a": 0x565B73,
     ]
+    // The newer acts are the same line for line in Scene.java, so they pass numbers one by one.
+    private func toward(_ x: Double, _ y: Double) { pose.look = toward((x, y)) }
+    private func add(_ x: Double, _ y: Double, _ r: Double, _ g: Double, _ b: Double, _ a: Double) { add(x, y, (r, g, b), a) }
+    private func twinkle(_ x: Double, _ y: Double, _ a: Double) { twinkle((x, y), a) }
+    private func burst(_ x: Double, _ y: Double, _ u: Double, _ r: Double, _ g: Double, _ b: Double, _ count: Int, _ reach: Double) { burst(at: (x, y), since: u, color: (r, g, b), count: count, reach: reach) }
+    private func glow(_ x: Double, _ y: Double, _ radius: Double, _ r: Double, _ g: Double, _ b: Double, _ a: Double) { glow((x, y), radius, (r, g, b), a) }
+    private func sprite(_ rows: [String], _ x: Double, _ y: Double) { sprite(rows, at: (x, y)) }
+
     /// Draws rows of letters centered on a spot, each letter one unit wide.
     private func sprite(_ rows: [String], at p: Spot) {
         let n = s, x0 = sx(p.x) - rows[0].count * n / 2, y0 = sy(p.y) - rows.count * n / 2

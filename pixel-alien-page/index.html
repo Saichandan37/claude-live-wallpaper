@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pixel Alien</title>
+<meta name="claude:search" content="A little orange pixel-art alien on a black screen that reacts to twenty visitors, such as a butterfly, a UFO, a ghost, a disco ball, a cat, a rocket, snow, fireworks, a skateboard and a birthday cake. They come by one after another, or you pick one. The alien's eyes follow the pointer in between. A desktop pet, screensaver or pixel animation toy, drawn live in chunky pixels.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#000;color:#f3ece4;color-scheme:dark;font:20px/1.2 "Jersey 10",ui-monospace,monospace;display:flex;flex-direction:column;overflow-x:clip}
+main{flex:1;position:relative;overflow:hidden;min-height:240px}
+canvas{image-rendering:pixelated;display:block}
+#scene{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+h1{position:absolute;left:20px;top:16px;margin:0;font-size:44px;line-height:1;font-weight:400;pointer-events:none}
+button{font:inherit;color:inherit;background:#17130f;border:2px solid #17130f;border-radius:0;padding:0;cursor:pointer}
+button:hover{border-color:#5a4438}
+button:focus-visible,a:focus-visible{outline:2px solid #fff6dc;outline-offset:2px}
+#pause{position:absolute;right:20px;top:12px;min-width:84px;height:44px}
+nav{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;padding:0 20px;width:100%;max-width:1080px;margin:0 auto}
+nav button{display:flex;flex-direction:column;align-items:center;padding-bottom:4px;font-size:21px}
+nav canvas{width:100%;height:auto;background:#000}
+nav button[aria-pressed=true]{background:#d97757;border-color:#d97757;color:#1a0d07}
+footer{padding:12px 20px 16px;text-align:center;font-size:19px;color:#a89c92}
+a{color:#f0a184}
+@media(max-width:820px){nav{grid-template-columns:none;grid-template-rows:auto auto;grid-auto-flow:column;grid-auto-columns:78px;gap:6px;padding:0 16px 8px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#5a4438 #000}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
+</head>
+<body>
+<main>
+<canvas id="scene" role="img" aria-label="An orange pixel alien on black, reacting to its visitors"></canvas>
+<h1>Pixel Alien</h1>
+<button id="pause">Pause</button>
+</main>
+<nav aria-label="Visitors"></nav>
+<footer>A fan-made toy, not an official Claude product. <a href="https://saichandan37.github.io/claude-live-wallpaper/">Get it as a wallpaper</a> or see the <a href="https://github.com/Saichandan37/claude-live-wallpaper">code on GitHub</a></footer>
+<script>
+{
+const I = Math.trunc, OPEN = 0, HAPPY = 1, WIDE = 2, SAD = 3, SHUT = 4, BLACK = -16777216
+const LENGTHS = [10, 8, 9, 8.5, 10, 11.5, 9.5, 10, 9, 10.5, 10, 10, 11, 9, 10.5, 9.5, 11, 9, 10, 11], ACTS = ['butterfly', 'ball', 'bug', 'star', 'saucer', 'rain', 'ghost', 'balloon', 'coffee', 'disco', 'cat', 'rocket', 'snow', 'bubbles', 'flower', 'gift', 'fireworks', 'skate', 'cake', 'night'], REST = 3, CYCLE = 257
+const M = { ...Object.fromEntries(['sin', 'cos', 'atan2', 'sqrt', 'pow', 'floor', 'abs', 'min', 'max'].map(k => [k, Math[k]])), PI: Math.PI, imax: Math.max,
+  hypot: (x, y) => Math.sqrt(x * x + y * y), round: x => I(x < 0 ? -Math.floor(-x + 0.5) : Math.floor(x + 0.5)),
+  hash(a, b) { const u = BigInt.asUintN; let x = u(64, BigInt(a) * 374761393n + BigInt(b) * 668265263n); x = u(64, (x ^ (x >> 13n)) * 1274126177n); x ^= x >> 16n; return Number(x & 0xFFFFFFn) / 0x1000000 } }
+const start = act => { let t = 0; for (let a = 0; a <= act; a++) { t += REST; if (a < act) t += LENGTHS[a] } return t }
+// The same drawing code as the Mac, Windows and Android wallpaper. One unit is one Clawd pixel, x = 0 is the middle, y = 0 is the floor.
+class Scene {
+    constructor(width, height, unit) {
+        const portrait = height > width
+        this.w = width; this.h = height; this.s = unit ?? M.imax(2, portrait ? I(width / 48) : I(height / 72))
+        this.floorY = I(height * (portrait ? 0.68 : 0.63)); this.edge = width / (2 * this.s) + 9; this.px = new Int32Array(width * height); this.pointerX = this.pointerY = -1
+    }
+    render(time) {
+        this.px.fill(BLACK)
+        this.poseX = this.lift = this.squash = this.lookX = this.lookY = 0; this.armL = this.armR = 4; this.eyes = OPEN; this.walking = this.dangling = false
+        const t = time % CYCLE, act = LENGTHS.findIndex((n, a) => t >= start(a) && t < start(a) + n)
+        if (act >= 0) this[ACTS[act]](t - start(act)); else { this.idle(); this.clawd(time) }
+        return act
+    }
+    // Acts
+
+    idle() {
+        if (this.pointerX < 0 || this.pointerY < 0) return;
+        let dx = (this.pointerX - this.w * 0.5) / this.s, dy = (this.floorY - this.pointerY) / this.s - 7;
+        this.toward(dx, dy + 7);
+        if (M.hypot(dx, dy) < 9) this.eyes = HAPPY; // the pointer is petting it
+    }
+
+    // Flutters in, lands on Clawd's head, then gets waved goodbye. 
+    butterfly(u) {
+        let fx = this.edge * (1 - this.ease(u, 0, 3.4)) + 9 * M.sin(u * 1.9), fy = 17 + 4 * M.sin(u * 2.7);
+        let landed = this.ease(u, 3.2, 4.2), leaving = this.ease(u, 7, 9.8);
+        let x = fx + (0 - fx) * landed, y = fy + (12.6 - fy) * landed;
+        x = x - (this.edge + 4) * leaving;
+        y = y + 14 * leaving + 3 * M.sin(u * 4) * M.min(1, leaving * 4);
+        this.toward(x, y);
+        let resting = u > 4.2 && u < 7;
+        if (resting) { this.lookX = 0; this.lookY = 1; if (u > 5) this.eyes = HAPPY; }
+        if (u > 7.4 && u < 9.4) this.armR = this.wave(u);
+        this.clawd(u);
+        let open = resting ? M.sin(u * 3) > -0.2 : I(u * 11) % 2 == 0;
+        this.glow(x, y, 9, 90, 120, 255, 0.22);
+        this.sprite(open ? ["pp...pp", "pbp.pbp", "pbbkbbp", ".pbkbp.", ".ppkpp.", ".p...p."] : ["..p.p..", "..pkp..", "..bkb..", "..pkp..", "...k..."], x, y);
+        if (!resting) for (let k = 1; k < 7; k++) this.add(x + 3 + k * (leaving > 0 ? 0.9 : 1.1), y - 1 + M.sin(u * 9 + k * 2.0), 140, 170, 255, 0.7 - k * 0.1);
+    }
+
+    // Bounces in; Clawd heads it three times and knocks it away. 
+    ball(u) {
+        const hits = [2.0, 2.9, 3.8, 4.7];
+        let top = 13, x, y, q;
+        if (u < 1.2) { q = (u / 0.6) % 1; x = this.edge * (1 - u / 2); y = 3 + 36 * q * (1 - q); }
+        else if (u < 2) { q = (u - 1.2) / 0.8; x = this.edge * (1 - u / 2); y = 3 + (top - 3) * q + 28 * q * (1 - q); }
+        else if (u < 4.7) { q = ((u - 2) / 0.9) % 1; x = M.sin((u - 2) / 0.9 * M.PI) * 1.5; y = top + 40 * q * (1 - q); }
+        else { q = u - 4.7; x = this.edge * q / 1.3; y = top + 26 * q - 22 * q * q; }
+        for (let i = 0; i < 4; i++) {
+            this.lift = M.max(this.lift, this.hop(u, hits[i] - 0.22, 0.44, i == 3 ? 5 : 1.6));
+            if (u > hits[i] - 0.4 && u < hits[i] - 0.22) this.squash = 1;
+        }
+        y += u >= 1.9 && u < 4.8 ? this.lift * 0.5 : 0;
+        this.toward(x, y);
+        if (u > 4.6 && u < 5) { this.armL = 1; this.armR = 1; }
+        if (u > 6) { this.eyes = HAPPY; this.lookX = 0; this.lookY = 0; this.lift = M.max(this.hop(u, 6.2, 0.5, 4), this.hop(u, 6.8, 0.5, 4)); if (this.lift > 0) { this.armL = 1; this.armR = 1; } }
+        this.clawd(u);
+        let spin = x * 0.35 + (u >= 2 && u < 4.7 ? u * 3 : 0);
+        const colors = [0xFF5D73, 0xFFF3E0, 0x3EC6FF, 0xFFF3E0, 0xFFD23F, 0xFFF3E0];
+        let n = 3 * this.s;
+        for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (i * i + j * j <= n * n) {
+            let a = M.atan2(j, i) + spin;
+            let wedge = M.floor((a / (2 * M.PI) + 8) * 6) % 6;
+            let c = i * i + j * j < I(n * n / 16) ? 0xFFFFFF : colors[wedge];
+            this.put(this.sx(x) + i, this.sy(y) + j, this.shade(c, i + j > n ? 0.72 : 1));
+        }
+        for (let i = 0; i < 4; i++) this.burst(0, top - 2, u - hits[i], 255, 230, 150, 6, 7);
+    }
+
+    // A bug crawls in. Clawd is startled, then squashes it. Bug fixed. 
+    bug(u) {
+        let reach = 13, stomp = 4.2;
+        let bx = -this.edge + (this.edge - reach) * M.min(1, u / 3) + (u > 3 && u < stomp ? M.sin(u * 30) * 0.15 : 0);
+        if (u < 1.3) this.lookX = u > 0.7 ? -1 : 0;
+        else if (u < 3.4) { this.eyes = WIDE; this.lookX = -1; this.lookY = -0.4; this.lift = this.hop(u, 1.3, 0.4, 3); }
+        else if (u < stomp) { this.lookX = -1; this.lookY = -1; this.squash = u < 3.6 ? 1 : 0; }
+        this.poseX = -reach * this.ease(u, 3.6, stomp);
+        this.lift = M.max(this.lift, this.hop(u, 3.6, stomp - 3.6, 11));
+        if (this.lift > 4) { this.armL = 1; this.armR = 1; }
+        if (u >= stomp) { this.squash = u < stomp + 0.15 ? 1 : 0; this.eyes = u < 6.4 ? HAPPY : OPEN; }
+        if (u > 6.4 && u < 8.4) { this.poseX = -reach * (1 - (u - 6.4) / 2); this.walking = true; this.lookX = 1; this.lookY = 0; }
+        if (u < stomp) {
+            let legs = I(u * 10) % 2 == 0;
+            this.sprite(["g.....g", ".g...g.", "..GGG..", legs ? "gGGkGGg" : ".GGkGG.", ".rGkGr.", legs ? ".GGkGG." : "gGGkGGg", legs ? "g.GGG.g" : "..GGG.."], bx, 4);
+        }
+        this.clawd(u);
+        if (u > 1.3 && u < 2.3) this.sprite(["yy", "yy", "yy", "..", "yy"], 0, 14 + this.lift);
+        this.burst(-reach, 1, u - stomp, 120, 255, 110, 14, 12);
+        let c = u - stomp - 0.2;
+        if (c > 0 && c < 2) {
+            let y = 14 + 3 * this.ease(c, 0, 0.5);
+            this.glow(-reach, y, 9, 60, 255, 120, 0.25 * M.min(1, 2 - c));
+            this.sprite(["........G", ".......GG", "GG....GG.", ".GG..GG..", "..GGGG...", "...GG...."], -reach, y);
+        }
+    }
+
+    // A shooting star falls and Clawd catches it. 
+    star(u) {
+        let caught = 2, away = this.ease(u, 5.8, 8);
+        if (u < caught) { this.lookX = u < 0.3 ? 0 : 0.6; this.lookY = 1; this.eyes = u > 0.5 ? WIDE : OPEN; if (u > 1.4) { this.armL = 1; this.armR = 1; } }
+        this.squash = u > 1.55 && u < 1.72 ? 1 : 0;
+        this.lift = M.max(this.hop(u, 1.72, 0.6, 5), u > 2.6 && u < 5.6 ? M.abs(M.sin((u - 2.6) * M.PI / 0.6)) * 2.2 : 0);
+        if (u >= caught && u < 6) { this.eyes = HAPPY; this.armL = 0; this.armR = 0; }
+        if (u >= 6) { this.lookX = 0; this.lookY = 1; if (u < 7.8) this.armR = this.wave(u); }
+        this.clawd(u);
+        let q = M.min(1, u / caught);
+        let x = u < caught ? this.edge * 0.8 * (1 - q) : 0, y = u < caught ? 17.6 + 44 * (1 - q) : 15.2 + this.lift + away * 48;
+        if (u < caught) for (let k = 0; k < 60; k++) { let d = k * 0.45; this.add(x + d * this.edge * 0.8 / 46, y + d * 44 / 46, 255, 215, 120, 0.8 * (1 - k / 60.0)); }
+        this.glow(x, y, u < caught ? 10 : 14 + M.sin(u * 5), 255, 190, 70, 0.4);
+        this.sprite(["....y....", "....y....", "...yyy...", "yyywwwyyy", ".yywwwyy.", "..ywwwy..", "..yyyyy..", ".yy...yy.", ".y.....y."], x, y);
+        if (u > caught && u < 6) for (let k = 0; k < 8; k++) {
+            let a = k / 8.0 * 6.28 + u * 1.5, r = 12 + 1.5 * M.sin(u * 4 + k);
+            this.twinkle(M.cos(a) * r, 14 + M.sin(a) * r * 0.55 + this.lift * 0.4, 0.5 + 0.5 * M.sin(u * 6 + k * 2.0));
+        }
+        this.burst(0, 15, u - caught, 255, 220, 130, 16, 16);
+    }
+
+    // A saucer beams Clawd up, thinks better of it, and drops it. 
+    saucer(u) {
+        let drop = 6.4, landed = 6.85, gone = M.max(0, u - 7.2);
+        let x = -this.edge * (1 - this.ease(u, 0, 2.6)) + (this.edge + 6) * (gone * gone) / 2.2;
+        let y = 27 + M.sin(u * 2.2) * 0.7 + 7 * (gone * gone);
+        let beam = u > 2.9 && u < drop;
+        if (u < 2.9) { this.toward(x, y); if (u > 1.4) this.eyes = WIDE; }
+        if (beam) {
+            this.eyes = WIDE; this.lookX = 0; this.lookY = 1;
+            this.lift = 10 * this.ease(u, 3.2, 4.8) + (u > 4.8 ? M.sin(u * 5) * 0.4 : 0);
+            this.dangling = this.lift > 0.5; this.poseX = M.sin(u * 9) * 0.3; this.armL = 2 + this.wave(u) * 0.5; this.armR = 3 - this.wave(u) * 0.5;
+        }
+        if (u >= drop && u < landed) { let q = (u - drop) / (landed - drop); this.lift = 10 * (1 - q * q); this.eyes = WIDE; this.armL = 0; this.armR = 0; this.dangling = true; }
+        if (u >= landed) {
+            this.squash = u < landed + 0.3 ? 1 : 0; this.lookX = u < 8.6 ? 0.8 : 0; this.lookY = this.lookX; this.eyes = u < landed + 0.3 ? SHUT : OPEN;
+            if (u > 7.6 && u < 9) { this.armL = this.wave(u); this.armR = this.wave(u + 0.17); }
+        }
+        if (beam) {
+            let on = this.ease(u, 2.9, 3.2);
+            let from = this.sy(y - 2);
+            for (let py = from; py < this.floorY; py++) {
+                let v = (py - from) / (this.floorY - from);
+                let half = I((4 + 7 * v) * this.s);
+                for (let i = -half; i <= half; i++) if (((i + py + I(u * 12)) & 3) != 0) this.blend(this.sx(x) + i, py, 110, 255, 215, (0.36 - 0.2 * v) * on);
+            }
+        }
+        this.clawd(u);
+        this.glow(x, y, 16, 110, 255, 215, 0.16);
+        let blinkA = I(u * 5) % 2 == 0;
+        this.sprite(["......ccccc......", ".....cwccccc.....", "....ccwcccccc....", "..vvvvvvvvvvvvv..", ".vvvvvvvvvvvvvvv.", blinkA ? "vVyVVrVVyVVrVVyVv" : "vVrVVyVVrVVyVVrVv", "..VVVVVVVVVVVVV..", "....VVVVVVVVV...."], x, y);
+        this.burst(-5, 0.5, u - landed, 190, 190, 210, 10, 10);
+        this.burst(5, 0.5, u - landed, 190, 190, 210, 10, 10);
+    }
+
+    // A rain cloud parks overhead. Clawd sulks, then remembers the umbrella. 
+    rain(u) {
+        let x = this.edge * (1 - this.ease(u, 0, 2.4)) - (this.edge + 6) * this.ease(u, 8, 10.6), y = 25;
+        let brolly = this.ease(u, 4.6, 4.9) * (1 - this.ease(u, 8.9, 9.2));
+        let raining = u > 2.4 && u < 8.2, up = brolly > 0.05;
+        if (u < 2.6 || u > 8) this.toward(x, y);
+        if (raining && !up) { this.eyes = SAD; this.poseX = M.sin(u * 40) * 0.25; this.squash = 1; }
+        if (up) { this.armR = 1; if (u < 8) { this.eyes = HAPPY; this.lift = u > 5.4 ? M.abs(M.sin(u * 4)) * 0.8 : 0; } }
+        if (u > 9.5) { this.eyes = HAPPY; this.lift = this.hop(u, 9.8, 0.5, 4); if (this.lift > 0) { this.armL = 0; this.armR = 0; } }
+        this.clawd(u);
+        let roof = 16 + this.lift;
+        if (u > 2.4 && u < 8.8) for (let i = 0; i < 34; i++) {
+            let dx = (M.hash(i, 3) - 0.5) * 18, period = 0.6 + M.hash(i, 4) * 0.25, q = (u + M.hash(i, 5)) / period;
+            let fall = q - M.floor(q), born = u - fall * period;
+            if (born <= 2.4 || born >= 8.2) continue;
+            let xx = x * 0.2 + dx, stop = up && M.abs(xx - 1) < 10 ? roof - M.abs(xx - 1) * 0.3 : (M.abs(xx) < 6 ? 10 : 0), yy = 22 - 22 * fall * fall;
+            if (yy > stop) { for (let k = 0; k < 4; k++) this.blend(this.sx(xx), this.sy(yy) - k, 110, 180, 255, 1 - k * 0.2); }
+            else if (yy > stop - 3) {
+                this.blend(this.sx(xx - (stop - yy) * 0.6), this.sy(stop + 0.6), 150, 205, 255, 0.7);
+                this.blend(this.sx(xx + (stop - yy) * 0.6), this.sy(stop + 0.6), 150, 205, 255, 0.7);
+            }
+        }
+        if (up) {
+            let half = I(10 * brolly * this.s), cx = this.sx(1), bottom = this.sy(roof - 3);
+            for (let i = -half; i <= half; i++) {
+                let v = i / M.imax(1, half);
+                let tall = I(M.sqrt(1 - v * v) * 5 * this.s), panel = M.floor((v + 1) * 2.499), hem = I(M.abs(M.sin((v + 1) * 2.5 * M.PI)) * this.s * 0.8);
+                for (let j = 0; j < tall - hem; j++) this.put(cx + i, bottom - hem - j, this.shade(panel % 2 == 0 ? 0xFF5D8F : 0xFFD1DF, j > tall - hem - this.s ? 1 : 0.86));
+            }
+            for (let j = bottom; j < this.sy(this.lift + 7); j++) for (let i = 0; i < M.imax(1, I(this.s / 2)); i++) this.put(this.sx(this.poseX + 8) + i, j, 0xD8D8E8);
+        }
+        this.sprite([".......wwww.........", "....wwwwwwwww.......", "...wwwwwwwwwwwwww...", ".wwwwwwwwwwwwwwwwww.", "wwwwwwwwwwwwwwwwwwww", "sssswwwwwwwwwwwsssss", ".ssssssssssssssssss."], x, y);
+    }
+
+    // A ghost sneaks up and says boo. It only wanted a friend. 
+    ghost(u) {
+        let boo = 2.8, away = this.ease(u, 7.6, 9.4);
+        let friends = u > 5.4;
+        let x = this.edge * (1 - this.ease(u, 0, 2.4)) + 14 - 3 * this.hop(u, boo, 0.5, 1) + 5 * away, y = 9 + M.sin(u * 2.6) * 1.2 + 44 * away;
+        if (u < boo) { this.lookX = -1; this.lookY = u < 1.6 ? 0.4 : 0; }
+        else if (u < 3.4) { this.eyes = WIDE; this.lookX = 1; this.lookY = 0; this.armL = 0; this.armR = 0; }
+        else if (u < 4.7) { this.eyes = SHUT; this.squash = 1; this.armL = 2; this.armR = 2; }
+        else if (!friends) { this.lookX = 1; this.lookY = 0.3; }
+        else { this.eyes = u < 7.6 ? HAPPY : OPEN; this.toward(x, y); if (u < 6.6 || u > 7.8) this.armR = this.wave(u); }
+        this.lift = M.max(this.hop(u, boo, 0.5, 6), M.max(this.hop(u, 6.7, 0.4, 3), this.hop(u, 7.1, 0.4, 3)));
+        this.poseX = -5 * this.ease(u, boo, boo + 0.4) + 5 * this.ease(u, 7.8, 9) + (u > 3.4 && u < 4.7 ? M.sin(u * 45) * 0.25 : 0);
+        this.clawd(u);
+        this.glow(x, y, 11, 170, 190, 255, 0.22 * (1 - away));
+        let face1 = "wwwkkkwww", face2 = "wwkwwwkww";
+        if (u < boo) { face1 = "wwwwwwwww"; face2 = "wwwwkkwww"; }
+        else if (u < 3.6) face2 = "wwwkkkwww";
+        else if (friends) { face1 = "wrkwwwkrw"; face2 = "wwwkkkwww"; }
+        this.sprite(["..wwwww..", ".wwwwwww.", "wwkwwwkww", "wwkwwwkww", face1, face2, "wwwwwwwws", "wwwwwwwss", I(u * 4) % 2 == 0 ? "ww.www.ss" : "w.www.wws"], x, y);
+        if (u > boo && u < 3.6) this.sprite(["yy", "yy", "yy", "..", "yy"], this.poseX, 14 + this.lift);
+        let heart = u - 5.8;
+        if (heart > 0 && heart < 1.8) this.sprite([".rr.rr.", "rrrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."], 4.5, 17 + 4 * this.ease(heart, 0, 1.6));
+    }
+
+    // A balloon carries Clawd off, and pops. 
+    balloon(u) {
+        let grab = 2.7, pop = 6.0, fall = 6.5, landed = 6.95;
+        let rise = 12 * this.ease(u, 3.1, 5.4) + (u > 3.1 ? M.sin(u * 2.4) * 0.6 * this.ease(u, 3.1, 4) : 0);
+        if (u < grab) this.toward(this.edge * (1 - this.ease(u, 0, grab)) + 8, 21);
+        else if (u < pop) { this.armR = 0; this.lift = M.max(0, rise); this.poseX = M.sin((u - 3.1) * 1.6) * 3 * this.ease(u, 3.1, 4.4); this.dangling = this.lift > 0.5; this.eyes = u < 4.2 ? WIDE : HAPPY; this.lookX = 0.4; this.lookY = 1; }
+        else if (u < landed) {
+            let q = M.max(0, (u - fall) / (landed - fall));
+            this.eyes = WIDE; this.lookX = 0; this.lookY = u < fall ? 1 : -1; this.armL = 0; this.armR = 0; this.dangling = true; this.lift = 12.58 * (1 - q * q); this.poseX = M.sin((pop - 3.1) * 1.6) * 3;
+        } else {
+            this.poseX = M.sin((pop - 3.1) * 1.6) * 3 * (1 - this.ease(u, 8.4, 9.4)); this.walking = u > 8.4 && u < 9.4;
+            this.squash = u < landed + 0.35 ? 1 : 0; this.eyes = u < landed + 0.35 ? SHUT : u < 8.3 ? SAD : HAPPY;
+        }
+        this.clawd(u);
+        let x = u < grab ? this.edge * (1 - this.ease(u, 0, grab)) + 8 : this.poseX + 8, y = u < grab ? 21 + 1.5 * M.sin(u * 2.2) * (1 - this.ease(u, 2.2, grab)) : this.lift + 21;
+        if (u < pop) {
+            let knot = this.sy(y - 5), a = I(4.2 * this.s), b = I(5.2 * this.s);
+            for (let j = knot; j < this.sy(y - 11.5); j++) this.put(this.sx(x + M.sin((j - knot) / this.s + u * 3) * 0.4), j, 0xD8D8E8);
+            for (let j = -b; j <= b; j++) for (let i = -a; i <= a; i++) {
+                let d = (i * i) / (a * a) + (j * j) / (b * b);
+                if (d > 1) continue;
+                let shine = M.abs(i / this.s + 1.7) < 0.7 && M.abs(j / this.s + 2.3) < 1.1;
+                this.put(this.sx(x) + i, this.sy(y) + j, shine ? 0xFFF6DC : this.shade(0xFF5D73, d > 0.62 && i + j > 0 ? 0.74 : 1));
+            }
+            this.rect(this.sx(x) - I(this.s / 2), knot, this.s, this.s, 0xC94659);
+        }
+        this.burst(x, 33.6, u - pop, 255, 110, 130, 18, 13);
+        this.burst(x - 13, 0.5, u - landed, 190, 190, 210, 10, 10);
+        this.burst(x - 3, 0.5, u - landed, 190, 190, 210, 10, 10);
+    }
+
+    // Coffee. Clawd drinks it all, and then has rather a lot of energy. 
+    coffee(u) {
+        let toss = 4.6, go = 5.2, stop = 7.6, up = this.ease(u, 2.4, 3);
+        let x = this.edge * (1 - this.ease(u, 0, 1.9)) + 12, y = 3;
+        x = x - 12 * up;
+        y = y + 1.2 * up + (u > 3 && u < toss ? M.sin(u * 9) * 0.3 : 0);
+        if (u >= toss) { let q = u - toss; x = this.edge * q / 0.8; y = 4.2 + 30 * q - 30 * q * q; }
+        if (u < 2.4) { this.toward(x, y); this.lookY = -0.4; if (u > 1.9) this.lift = this.hop(u, 1.9, 0.4, 2); }
+        else if (u < toss) { this.eyes = u < 3 ? OPEN : HAPPY; this.armL = 3; this.armR = 3; this.lookX = 0; this.lookY = -0.6; }
+        else if (u < go) { this.eyes = WIDE; this.poseX = M.sin(u * 70) * 0.35; this.armL = this.wave(u * 3); this.armR = this.wave(u * 3); }
+        else if (u < stop) {
+            let q = (u - go) / (stop - go) * 4 * M.PI, way = M.cos(q) > 0 ? 1 : -1;
+            this.poseX = 15 * M.sin(q); this.walking = true; this.eyes = WIDE; this.lookX = way; this.lookY = 0; this.armL = 1; this.armR = 1;
+            for (let k = 1; k < 9; k++) for (let row = 0; row < 4; row++) this.add(this.poseX - way * (6 + k * 1.1), 2 + row * 2.4, 240, 151, 122, M.abs(M.cos(q)) * (0.6 - k * 0.065));
+        } else { this.eyes = HAPPY; this.lift = M.max(this.hop(u, 7.8, 0.4, 3), this.hop(u, 8.2, 0.4, 3)); if (this.lift > 0) { this.armL = 0; this.armR = 0; } }
+        this.clawd(u);
+        if (u < toss + 0.8) {
+            this.sprite([".nnnn...", "wwwwwww.", "wwwwww.w", "wwrrww.w", "wwwwwww.", ".ssss..."], x + 0.8, y);
+            if (u < 3) for (let k = 0; k < 12; k++) { let q = (u * 0.7 + k / 12.0) % 1; this.add(x + (k % 2 == 0 ? -1.2 : 0.8) + M.sin(q * 7 + k) * 0.7, y + 3.6 + q * 6, 230, 230, 240, 0.75 * (1 - q)); }
+        }
+        this.burst(0, 8, u - go, 255, 230, 150, 14, 13);
+    }
+
+    // A mirror ball comes down, and Clawd can't help dancing. 
+    disco(u) {
+        let y = 30 + 40 * (1 - this.ease(u, 0, 1.8)) + 40 * this.ease(u, 8.4, 10), on = this.ease(u, 1.8, 2.4) * (1 - this.ease(u, 8, 8.5)), beat = (u - 2.2) * 2;
+        if (u < 2.2) { this.toward(0, y); if (u > 1.2) this.eyes = WIDE; }
+        else if (u < 8.2) {
+            let side = M.floor(beat) % 2 == 0, big = u > 5.2;
+            this.eyes = HAPPY; this.lift = M.abs(M.sin(beat * M.PI)) * (big ? 3.4 : 1.6); this.poseX = M.sin(beat * M.PI / 2) * (big ? 7 : 4);
+            this.armL = side ? 0 : 3; this.armR = side ? 3 : 0;
+            if (big && M.floor(beat / 2) % 2 == 0) { this.armL = side ? 0 : 2; this.armR = side ? 0 : 2; }
+        } else { this.lookX = 0; this.lookY = u < 9.4 ? 1 : 0; this.squash = u > 9.6 && u < 10 ? 1 : 0; this.eyes = u > 9.6 ? HAPPY : OPEN; }
+        const lights = [0xFF5D73, 0x3EC6FF, 0xFFD23F, 0x6BE675];
+        if (on > 0) for (let k = 0; k < 4; k++) {
+            let aim = M.sin(u * 1.4 + k * 1.6) * 20;
+            let lamp = this.sy(y - 3), c = lights[k];
+            for (let py = lamp; py < this.floorY + this.s; py++) {
+                let v = (py - lamp) / (this.floorY - lamp);
+                let half = I((0.5 + 3 * v) * this.s), middle = this.sx(aim * v);
+                for (let i = -half; i <= half; i++) if (((i + py) & 3) != 0) this.blend(middle + i, py, c >> 16 & 255, c >> 8 & 255, c & 255, (0.42 - 0.2 * v) * on);
+            }
+        }
+        this.clawd(u);
+        let n = 4 * this.s;
+        const tiles = [0xC4BEEA, 0x7E76B8, 0xFFF6DC, 0x6FE8E0, 0x9FA9C6];
+        for (let j = 0; j < this.sy(y + 4); j++) this.put(this.sx(0), j, 0x7E76B8);
+        this.glow(0, y, 10, 200, 200, 255, 0.2);
+        for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (i * i + j * j <= n * n) {
+            let tile = (I((i + n) / this.s) * 3 + I((j + n) / this.s) * 2 + I(u * 5)) % 5;
+            this.put(this.sx(0) + i, this.sy(y) + j, this.shade(tiles[tile], i + j > n ? 0.62 : 1));
+        }
+        if (on > 0.5) for (let k = 0; k < 4; k++) {
+            let q = (u * 0.35 + k / 4.0) % 1, x = (k % 2 == 0 ? -1 : 1) * (19 + 2 * M.sin(q * 6 + k));
+            if (q < 0.85) this.sprite(k < 2 ? [".yy", ".y.", ".y.", "yy.", "yy."] : [".cccc", ".c..c", ".c..c", "cc.cc", "cc.cc"], x, 6 + q * 20);
+        }
+    }
+
+    // A cat strolls in and decides that Clawd's head is a fine place for a nap. 
+    cat(u) {
+        let up = this.ease(u, 3.2, 3.7), down = this.ease(u, 7.3, 7.8), leave = this.ease(u, 7.9, 9.9);
+        let x = (this.edge * (1 - this.ease(u, 0, 2.6)) + 14) * (1 - up) - 14 * down - this.edge * leave;
+        let y = 3.5 + 10 * up - 10 * down + this.hop(u, 3.2, 0.5, 6) + this.hop(u, 7.3, 0.5, 5);
+        let nap = u > 4.4 && u < 7.1, moving = u < 2.5 || u > 7.9;
+        if (u < 3.2) { this.toward(x, y); }
+        else if (u < 4.4) { this.eyes = WIDE; this.lookY = 1; this.squash = u > 3.65 && u < 4 ? 1 : 0; }
+        else if (u < 7.3) { this.eyes = HAPPY; }
+        else { this.toward(x, y); if (u > 8.1 && u < 9.5) { this.armL = this.wave(u); } }
+        y = y - this.squash;
+        this.clawd(u);
+        const walk = ["s...s......s", "sssss......s", "sksks.....ss", "ssrssssssss.", ".sssssssssw.", "..ssssssss..", "..s.s..s.s.."];
+        const step = ["s...s.....s.", "sssss......s", "sksks.....ss", "ssrssssssss.", ".sssssssssw.", "..ssssssss..", "...ss...ss.."];
+        const loaf = ["s...s.......", "sssss.......", "sssssssss...", "kkskksssssw.", "ssrssssssssw", ".sssssssssss", "..wwssssssss"];
+        this.sprite(nap ? loaf : moving && this.flip(u * 6) ? step : walk, x, y);
+        if (nap) for (let k = 0; k < 2; k++) {
+            let q = this.frac(u * 0.45 + k * 0.5);
+            if (q < 0.8) { this.sprite(["vvv", ".v.", "vvv"], -9 - 4 * q, 16 + 11 * q); }
+        }
+        let heart = u - 5.2;
+        if (heart > 0 && heart < 1.7) { this.sprite([".r.r.", "rrrrr", "rrrrr", ".rrr.", "..r.."], 9.5, 11 + 5 * this.ease(heart, 0, 1.6)); }
+    }
+
+    // A little rocket lands. Clawd finds the button. 
+    rocket(u) {
+        let press = 4.4, go = 5.3, fly = M.max(0, u - go), land = this.ease(u, 0, 2.6);
+        let x = 15, y = 5.5 + 44 * (1 - land) + 9 * fly * fly;
+        let burning = u < 2.6 || u > press + 0.2;
+        if (u < 2.8) { this.toward(x, y); if (u > 1.4) { this.eyes = WIDE; } }
+        else if (u < press) { this.poseX = 2.2 * this.ease(u, 2.9, 3.6); this.walking = u > 2.9 && u < 3.6; this.lookX = 1; this.armR = u > 4 ? 3 : 4; }
+        else if (u < 6.6) { this.poseX = 2.2 - 6.2 * this.ease(u, press + 0.2, go); this.eyes = u < go ? WIDE : SHUT; this.lookX = 1; this.armL = 1; this.armR = 1; this.squash = u > go ? 1 : 0; }
+        else { this.poseX = -4 + 4 * this.ease(u, 8.4, 9.4); this.walking = u > 8.4 && u < 9.4; this.lookX = 0.4; this.lookY = u < 8.4 ? 1 : 0; this.eyes = u < 7.2 ? WIDE : HAPPY; if (u > 7.2 && u < 8.6) { this.armR = this.wave(u); } }
+        if (u > press + 0.2 && u < 6.4) { x = x + M.sin(u * 60) * 0.3; this.poseX = this.poseX + M.sin(u * 50) * 0.2; }
+        if (burning) { this.glow(x, M.max(2, y - 6), 12, 255, 150, 60, 0.4 * (1 - this.ease(y, 46, 60))); }
+        this.clawd(u);
+        if (burning && y < 70) {
+            for (let k = 0; k < 26; k++) {
+                let q = this.frac(u * 2.6 + M.hash(k, 21)), side = (M.hash(k, 22) - 0.5) * (2.5 + 5 * q), fy = y - 5.5 - 9 * q;
+                if (fy > 0) { this.add(x + side, fy, 255, 220 - 130 * q, 110 - 80 * q, 1 - q); }
+            }
+            if (y > 6.9) this.sprite(this.flip(u * 14) ? ["oyyo", ".yy.", ".oo."] : [".yy.", "oyyo", ".o.."], x, y - 6.5);
+        }
+        this.sprite(["...r...", "..rrr..", ".wwwww.", ".wuuuw.", ".wuuuw.", ".wwwww.", ".wwrww.", "rwwrwwr", "rwwwwwr", "r.aaa.r"], x, y);
+        let smoke = u - go + 0.5;
+        if (smoke > 0 && smoke < 2.4) for (let k = 0; k < 40; k++) {
+            let way = this.flip(k) ? 1 : -1, far = (2 + 15 * M.hash(k, 23)) * this.ease(smoke, 0, 1.8);
+            this.add(15 + way * far, 0.5 + 5 * M.hash(k, 24) * this.ease(smoke, 0, 2), 190, 190, 205, 0.8 * (1 - smoke / 2.4));
+        }
+        if (u > 6 && u < 9) { let q = (u - 6) / 3; for (let k = 0; k < 3; k++) { this.twinkle(15 + k * 2.2 - 2, 39 + k * 1.5, (1 - q) * (this.flip(u * 5 + k) ? 1 : 0.4)); } }
+    }
+
+    // Snow piles up on Clawd's head until it has had enough. 
+    snow(u) {
+        let shake = 6.2, pile = this.ease(u, 2, 6) * (1 - this.ease(u, shake, shake + 0.25)), drift = this.ease(u, 2, 6.5) * (1 - this.ease(u, 9.4, 10.8));
+        if (u < 2.2) { this.lookX = M.sin(u * 2) * 0.6; this.lookY = 1; }
+        else if (u < shake) { this.eyes = u < 3.4 ? HAPPY : SAD; if (u > 3.6) { this.poseX = M.sin(u * 42) * 0.25; this.armL = 5; this.armR = 5; } }
+        else if (u < 7) { this.eyes = SHUT; this.poseX = M.sin(u * 30) * 1.4; this.armL = 1; this.armR = 1; }
+        else { this.eyes = HAPPY; this.lift = M.max(this.hop(u, 7.2, 0.45, 4), this.hop(u, 7.8, 0.45, 4)); if (this.lift > 0) { this.armL = 0; this.armR = 0; } }
+        this.clawd(u);
+        for (let k = 0; k < 60; k++) {
+            let period = 3.2 + 2 * M.hash(k, 31), q = u / period + M.hash(k, 32), fall = this.frac(q), born = u - fall * period;
+            let fx = (M.hash(k, 33) - 0.5) * 2 * (this.edge - 8) + M.sin(u * 1.3 + k) * 1.5, fy = 46 * (1 - fall);
+            let blocked = M.abs(fx - this.poseX) < 6 && fy < 10 + this.lift + 4 * pile;
+            if (born > -2 && born < 6.4 && !blocked) { this.add(fx, fy, 225, 235, 255, 0.9); if (k % 3 == 0) { this.add(fx + 0.5, fy, 225, 235, 255, 0.9); this.add(fx, fy + 0.5, 225, 235, 255, 0.9); this.add(fx + 0.5, fy + 0.5, 225, 235, 255, 0.9); } }
+        }
+        for (let k = 0; k < 5; k++) {
+            let row = k, tall = 5 * pile, wide = 12 - 2.4 * row;
+            if (tall > row + 0.4) for (let i = 0; i < wide * 2; i++) { let c = i; this.add(this.poseX - wide / 2 + c / 2, 10.5 + row + this.lift, 240, 245, 255, 1); this.add(this.poseX - wide / 2 + c / 2, 11 + row + this.lift, 240, 245, 255, 1); }
+        }
+        for (let k = 0; k < 96; k++) {
+            let c = k, fx = (c - 48) / 2, tall = 2.4 * drift * (0.75 + 0.25 * M.sin(c * 0.31)) * (1 - M.abs(c - 48) / 48);
+            for (let j = 0; j < 5; j++) { let r = j; if (r / 2 < tall - 0.2) { this.add(fx, r / 2 - 0.5, 215, 225, 250, 1); } }
+        }
+        this.burst(-3, 13, u - shake, 235, 240, 255, 26, 15);
+        this.burst(4, 12, u - shake - 0.15, 235, 240, 255, 26, 17);
+    }
+
+    // Bubbles. They have to be popped. 
+    bubbles(u) {
+        const big = ["..ccc..", ".c...c.", "c.w...c", "c.....c", "c.....c", ".c...c.", "..ccc.."], small = [".cc.", "c.wc", "c..c", ".cc."];
+        let first = 2.6, second = 3.7, last = 6.1;
+        if (u < first) { this.toward(10, 12); this.armR = u > first - 0.2 ? 1 : 4; }
+        else if (u < second) { this.toward(-10, 12); this.armL = u > second - 0.2 ? 1 : 4; this.eyes = u < first + 0.4 ? HAPPY : OPEN; }
+        else if (u < last) { this.lookX = 0; this.lookY = 1; this.eyes = u > 5 ? WIDE : u < second + 0.4 ? HAPPY : OPEN; }
+        else if (u < 6.8) { this.eyes = SHUT; this.squash = 1; }
+        else { this.eyes = HAPPY; this.lift = M.max(this.hop(u, 7, 0.45, 4), this.hop(u, 7.6, 0.45, 4)); if (this.lift > 0) { this.armL = 0; this.armR = 0; } }
+        this.clawd(u);
+        for (let k = 0; k < 14; k++) {
+            let born = 0.2 + 0.42 * k, age = u - born, way = this.flip(k) ? 1 : -1;
+            let bx = way * (13 + 9 * M.hash(k, 41)) + M.sin(age * 1.8 + k) * 1.6, by = age * (6 + 3 * M.hash(k, 42)) - 3;
+            if (age > 0 && by < 50) { this.sprite(k % 3 == 0 ? big : small, bx, by); }
+        }
+        if (u < first) { this.sprite(small, 11 + 12 * (1 - this.ease(u, 0.6, first)), 9 + 10 * (1 - this.ease(u, 0.6, first))); }
+        if (u < second) { this.sprite(small, -11 - 14 * (1 - this.ease(u, 1, second)), 9 + 12 * (1 - this.ease(u, 1, second))); }
+        if (u > 1.5 && u < last) { this.sprite(big, 3 * M.sin(u * 1.7) * (1 - this.ease(u, 5, last)), 14 + 34 * (1 - this.ease(u, 1.5, last))); }
+        this.burst(11, 9, u - first, 130, 235, 230, 10, 6);
+        this.burst(-11, 9, u - second, 130, 235, 230, 10, 6);
+        this.burst(0, 14, u - last, 130, 235, 230, 18, 11);
+    }
+
+    // Clawd waters a seed, and wears what comes up. 
+    flower(u) {
+        let grow = this.ease(u, 4, 6), bloom = this.ease(u, 5.7, 6.2), pick = this.ease(u, 7, 7.5), gone = this.ease(u, 9.2, 10.4);
+        let watering = u > 2.2 && u < 4.8;
+        let canX = 9.5 + 26 * (1 - this.ease(u, 0.9, 2)) + 30 * this.ease(u, 4.9, 6), x = 15 - 15 * pick - (this.edge + 4) * gone, y = 12.5 * pick + 12 * gone + this.hop(u, 7, 0.5, 5);
+        if (u < 0.9) { this.toward(15, 20 * (1 - u)); }
+        else if (u < 4.9) { this.lookX = 1; this.lookY = -0.3; this.armR = u > 2 ? 3 : 4; }
+        else if (u < 7) { this.toward(15, 9); this.eyes = u > 5.8 ? HAPPY : WIDE; }
+        else if (u < 9.2) { this.eyes = HAPPY; this.lift = u > 7.8 ? M.abs(M.sin((u - 7.8) * M.PI / 0.7)) * 1.6 : 0; this.armR = u < 7.6 ? 0 : 4; }
+        else { this.toward(x, y + 6); this.eyes = u < 9.8 ? WIDE : OPEN; this.armL = u > 9.6 ? this.wave(u) : 4; }
+        this.clawd(u);
+        if (u < 0.75) { this.sprite(["nn", "nn"], 15, 1 + 40 * (1 - u / 0.75)); }
+        else if (u < 7) { this.sprite([".nnnn.", "nnnnnn"], 15, 0.5); }
+        if (u > 0.9 && u < 6) { this.sprite(watering ? ["..uuu...", ".u...u..", "uuuuuuu.", ".uuuuuuu", "..uuuu.w"] : ["..uuu...", ".u...u.w", "uuuuuuww", "uuuuuu..", "uuuuuu.."], canX, 9 + 0.4 * M.sin(u * 3)); }
+        if (watering) for (let k = 0; k < 12; k++) {
+            let q = this.frac(u * 1.7 + M.hash(k, 51)); this.add(13.6 + 2.6 * q + M.hash(k, 52), 6.5 - 6 * q, 110, 180, 255, 0.95);
+        }
+        let root = pick > 0 ? y + this.lift : 0, tall = pick > 0 ? 9 - 6 * pick : 9 * grow;
+        for (let k = 0; k < 18; k++) { let c = k; if (c / 2 < tall) { this.add(x - 0.25, root + c / 2 + 0.5, 47, 168, 79, 1); this.add(x + 0.25, root + c / 2 + 0.5, 47, 168, 79, 1); } }
+        if (grow > 0.5 && pick < 0.5) { this.sprite(["GG...GG", ".GG.GG.", "..G.G.."], x, root + 3); }
+        if (grow > 0 && bloom < 0.4) { this.sprite([".G.", "GGG"], x, root + tall + 1); }
+        else if (bloom >= 0.4) { this.sprite(["..rrr..", ".rrrrr.", "rryyyrr", "rryyyrr", "rryyyrr", ".rrrrr.", "..rrr.."], x, root + tall + 2); }
+        this.burst(15, 11, u - 5.95, 255, 150, 170, 16, 10);
+        if (gone > 0) for (let k = 0; k < 10; k++) { let c = k; this.add(x + 5 + c * 1.6, y + 5 + M.sin(u * 6 + c) * 1.5, 220, 230, 245, 0.5 * (1 - c / 10) * (1 - gone)); }
+    }
+
+    // A present! Something springy is in it. 
+    gift(u) {
+        let open = 4, since = M.max(0, u - open), away = this.ease(u, 7.4, 9.4);
+        let box = 14 + (this.edge + 6) * away, jump = away > 0 && away < 1 ? M.abs(M.sin((u - 7.4) * 5)) * 3.5 : 0;
+        let drop = u < 1.1 ? 46 * (1 - (u / 1.1) * (u / 1.1)) : this.hop(u, 1.1, 0.5, 5) + this.hop(u, 1.6, 0.3, 1.5), y = 4.5 + drop + jump;
+        let spring = u > open ? 9 + 5 * M.sin(since * 13) / (1 + since * 3) : 0;
+        if (u < 1.9) { this.toward(14, y); if (u > 0.6) { this.eyes = WIDE; } this.squash = u > 1.1 && u < 1.3 ? 1 : 0; }
+        else if (u < open) { this.poseX = 1.6 * this.ease(u, 2, 2.6); this.walking = u < 2.6; this.lookX = 1; this.eyes = u < 3 ? OPEN : HAPPY; this.armR = u > 3.1 ? this.wave(u * 1.5) + 1 : 4; }
+        else if (u < 5.2) { this.eyes = WIDE; this.lookX = 1; this.lookY = 0.6; this.armL = 0; this.armR = 0; this.lift = this.hop(u, open, 0.55, 7); this.poseX = 1.6 - 5 * this.ease(u, open, open + 0.5); }
+        else { this.poseX = -3.4 + 3.4 * this.ease(u, 8.4, 9.2); this.walking = u > 8.4 && u < 9.2; this.eyes = HAPPY; this.lift = M.max(this.hop(u, 5.5, 0.4, 3), this.hop(u, 6, 0.4, 3)); if (u > 7.4 && u < 8.6) { this.armR = this.wave(u); } }
+        this.clawd(u);
+        if (u > open) {
+            for (let k = 0; k < 36; k++) { let c = k; if (c / 2.4 < spring) { this.add(box + M.sin(c * 0.9) * 1.8, y + 3 + c / 2.4, 200, 205, 225, 1); this.add(box + M.sin(c * 0.9) * 1.8 + 0.5, y + 3 + c / 2.4, 159, 169, 198, 1); } }
+            this.sprite(["..r.r.r..", ".yyyyyyy.", "yykyyykyy", "yykyyykyy", "yyyyyyyyy", "yrkyyykry", ".yykkkyy.", "..yyyyy.."], box + M.sin(since * 9) / (1 + since), y + 7 + spring);
+        }
+        this.sprite(["pppprpppp", "pppprpppp", "rrrrrrrrr", "pppprpppp", "pppprpppp", "pppprpppp"], box, y - 1);
+        let lid = since * since * 34;
+        if (u < open + 1.4) { this.sprite([".rr...rr.", "..rr.rr..", "bbbbrbbbb", "bbbbrbbbb"], box + since * 14, y + 4 + since * 34 - lid + (u > 3.1 && u < open ? M.abs(M.sin(u * 16)) * 0.8 : 0)); }
+        this.burst(14, 10, u - open, 255, 215, 110, 22, 15);
+        this.burst(14, 12, u - open - 0.1, 110, 235, 230, 18, 19);
+    }
+
+    // Fireworks, just for Clawd. 
+    fireworks(u) {
+        const when = [1.6, 2.9, 4.1, 5.2, 6.1, 6.9, 7.5, 7.7], spot = [-13, 14, -5, -17, 16, 1, -12, 12], high = [30, 33, 37, 27, 29, 35, 34, 31];
+        const red = [255, 110, 255, 120, 255, 255, 110, 200], green = [93, 235, 210, 230, 130, 246, 200, 140], blue = [115, 230, 63, 120, 200, 220, 255, 255];
+        let now = 0;
+        for (let k = 0; k < 8; k++) { if (u > when[k] - 0.8) { now = k; } }
+        if (u < 8.8) { this.toward(spot[now], high[now] - 4); this.eyes = u < 3.2 ? WIDE : u > 6.9 ? HAPPY : OPEN; }
+        else { this.eyes = HAPPY; }
+        if (u > 2.9 && u < 3.2) { this.squash = 1; }
+        this.lift = M.max(this.hop(u, 7.6, 0.5, 5), M.max(this.hop(u, 8.2, 0.5, 5), this.hop(u, 9.4, 0.4, 2)));
+        if (this.lift > 0 || (u > 5.2 && u < 7)) { this.armL = 0; this.armR = 0; }
+        for (let k = 0; k < 8; k++) { let q = u - when[k]; if (q > 0 && q < 0.7) { this.glow(spot[k], high[k], 15, red[k], green[k], blue[k], 0.35 * (1 - q / 0.7)); } }
+        this.clawd(u);
+        for (let k = 0; k < 8; k++) {
+            let q = u - when[k], x = spot[k], y = high[k], r = red[k], g = green[k], b = blue[k];
+            if (q > -0.8 && q < 0) {
+                let t = (q + 0.8) / 0.8, height = y * (1 - (1 - t) * (1 - t));
+                for (let i = 0; i < 7; i++) { let c = i; if (height - c * 0.8 > 0) { this.add(x, height - c * 0.8, 255, 225, 150, 1 - c / 7); } }
+            }
+            if (q > 0 && q < 2) for (let i = 0; i < 48; i++) {
+                let c = i, ring = i % 3, a = c / 48 * 2 * M.PI, far = (5 + 4 * ring) * (1 - M.pow(1 - M.min(1, q / 1.1), 3)), sag = 3.2 * q * q;
+                for (let j = 0; j < 3; j++) { let d = j, reach = far * (1 - d * 0.09); this.add(x + M.cos(a) * reach, y + M.sin(a) * reach - sag, r, g, b, (1 - q / 2) * (1 - d * 0.3)); }
+                if (q > 0.8 && M.hash(i, 61) > 0.6 && this.flip(u * 9 + i)) { this.add(x + M.cos(a) * far, y + M.sin(a) * far - sag, 255, 250, 230, 1 - q / 2); }
+            }
+        }
+    }
+
+    // A skateboard rolls by, and Clawd turns out to be rather good at it. 
+    skate(u) {
+        let on = 2.2, trick = 4.4, off = 6.9;
+        let ride = 13 * M.sin((u - 2.6) * M.PI / 2.15), jump = this.hop(u, trick, 0.9, 13), board = 0;
+        let riding = u > on + 0.4 && u < off;
+        if (u < on + 0.4) { board = -(this.edge + 4) * (1 - this.ease(u, 0, on)); this.toward(board, 2); this.eyes = u > 1.5 ? WIDE : OPEN; this.lift = this.hop(u, on, 0.4, 5) + 2.5 * this.ease(u, on, on + 0.3); if (u > on) { this.armL = 1; this.armR = 1; } }
+        else if (riding) {
+            this.poseX = ride; board = ride; this.lift = 2.5 + jump; this.eyes = u > trick - 0.2 && u < trick + 1 ? WIDE : HAPPY; this.lookX = M.cos((u - 2.6) * M.PI / 2.15) > 0 ? 0.7 : -0.7;
+            this.armL = jump > 0 ? 0 : 2 + M.sin(u * 7); this.armR = jump > 0 ? 0 : 2 - M.sin(u * 7); this.squash = (u > trick - 0.25 && u < trick) || (u > trick + 0.9 && u < trick + 1.1) ? 1 : 0;
+        } else {
+            let q = u - off; this.poseX = 13 * M.sin((off - 2.6) * M.PI / 2.15) * (1 - this.ease(u, off + 0.4, off + 1)); board = this.poseX + this.edge * q / 1.1 + 30 * q * q;
+            this.lift = u < off + 0.4 ? 2.5 * (1 - q / 0.4) + this.hop(u, off, 0.4, 4) : this.hop(u, 8.1, 0.4, 3); this.lookX = u < 8 ? 1 : 0; this.eyes = u > 7.6 ? HAPPY : OPEN; if (u > 7.4 && u < 8.4) { this.armR = this.wave(u); }
+        }
+        if (riding && jump == 0) for (let k = 1; k < 9; k++) { let c = k, way = this.lookX > 0 ? 1 : -1, speed = M.abs(M.cos((u - 2.6) * M.PI / 2.15)); for (let j = 0; j < 3; j++) { let d = j; this.add(this.poseX - way * (8 + c * 1.2), 4 + d * 2.6, 240, 151, 122, speed * (0.5 - c * 0.055)); } }
+        this.clawd(u);
+        let height = jump * 0.75;
+        const flat = ["r............r", ".cccccccccccc.", "..ww......ww..", "..ww......ww.."], thin = ["..............", "vvvvvvvvvvvvvv", "..............", ".............."], under = ["..ww......ww..", ".oooooooooooo.", "r............r", ".............."];
+        let turn = (u - trick) / 0.9 * 2;
+        this.sprite(jump > 0 && turn > 0.3 && turn < 1.7 ? (turn < 0.6 || turn > 1.4 ? thin : under) : flat, board, 1.5 + height);
+        this.burst(this.poseX - 6, 0.5, u - trick - 0.9, 255, 220, 130, 10, 8);
+        this.burst(this.poseX + 6, 0.5, u - trick - 0.9, 255, 220, 130, 10, 8);
+        if (jump > 9) for (let k = 0; k < 4; k++) { let c = k; this.twinkle(this.poseX - 12 + c * 8, 24 + M.sin(c * 2) * 4, 0.9); }
+    }
+
+    // It is Clawd's birthday. One deep breath, and a wish. 
+    cake(u) {
+        let blow = 5.4, arrive = this.ease(u, 0, 2), x = 14 + this.edge * (1 - arrive) + (this.edge + 6) * this.ease(u, 8.6, 10), y = 5;
+        let lit = u < blow + 0.35;
+        if (u < 2.2) { this.toward(x, y); if (u > 1.2) { this.eyes = WIDE; } }
+        else if (u < 4.6) { this.eyes = HAPPY; this.poseX = M.sin(u * 5) * 1.5; this.armL = this.flip(u * 1.6) ? 2 : 4; this.armR = this.flip(u * 1.6) ? 4 : 2; }
+        else if (u < blow) { this.eyes = SHUT; this.poseX = -1.5 * this.ease(u, 4.6, 5.2); this.lift = 0; this.armL = 3; this.armR = 3; }
+        else if (u < 6) { this.eyes = SHUT; this.lookX = 1; this.poseX = -1.5 + 3.5 * this.ease(u, blow, blow + 0.2); this.squash = 1; }
+        else { this.eyes = HAPPY; this.poseX = 2 * (1 - this.ease(u, 6, 6.6)); this.lift = M.max(this.hop(u, 6.2, 0.45, 5), M.max(this.hop(u, 6.8, 0.45, 5), this.hop(u, 7.4, 0.45, 3))); if (this.lift > 0) { this.armL = 0; this.armR = 0; } else if (u > 8.6) { this.armR = this.wave(u); } }
+        if (lit) { this.glow(x, y + 7.5, 12, 255, 180, 80, 0.35 + 0.06 * M.sin(u * 17)); }
+        this.clawd(u);
+        if (lit) { this.sprite(this.flip(u * 7) ? [".y.", "yyy", ".o."] : ["y..", "yyy", ".o."], x + (u > blow ? 0.7 : 0), y + 7.5); }
+        this.sprite([".....u.....", ".....w.....", ".....u.....", ".mmmmmmmmm.", "mmmwmmmwmmm", "wmwwwmwwwmw", "nnnnnnnnnnn", "mmmmmmmmmmm", "nnnnnnnnnnn", "wwwwwwwwwww"], x, y + 1);
+        if (u > 2.2 && u < 4.6) for (let k = 0; k < 2; k++) {
+            let c = k, q = this.frac(u * 0.6 + c / 2);
+            if (q < 0.85) { this.sprite(k == 0 ? [".yy", ".y.", ".y.", "yy.", "yy."] : [".cccc", ".c..c", ".c..c", "cc.cc", "cc.cc"], -11 - 3 * c - 2 * q, 10 + 14 * q); }
+        }
+        if (u > blow && u < blow + 0.5) for (let k = 0; k < 14; k++) { let c = k, q = (u - blow) / 0.5; this.add(8 + c * 0.6 * q + 1, 7 + M.sin(c * 3) * 0.9 + 5 * q * c / 14, 225, 235, 250, 0.8 * (1 - q)); }
+        let smoke = u - blow - 0.35;
+        if (smoke > 0 && smoke < 1.4) for (let k = 0; k < 8; k++) { let c = k; this.add(x + M.sin(c + u * 4) * 0.7, y + 6.5 + c * smoke, 170, 170, 185, 0.7 * (1 - smoke / 1.4)); }
+        let party = u - 6;
+        if (party > 0 && party < 3.4) for (let k = 0; k < 60; k++) {
+            let c = k, cx = (M.hash(k, 71) - 0.5) * 44 + M.sin(party * 3 + c) * 1.4, cy = 42 - party * (12 + 7 * M.hash(k, 72)) + 10 * M.hash(k, 73);
+            let kind = k % 4;
+            let r = kind == 0 ? 255 : kind == 1 ? 62 : kind == 2 ? 255 : 107, g = kind == 0 ? 93 : kind == 1 ? 198 : kind == 2 ? 210 : 230, b = kind == 0 ? 115 : kind == 1 ? 255 : kind == 2 ? 63 : 117;
+            if (cy > 0 && cy < 42) { this.add(cx, cy, r, g, b, 1); if (this.flip(party * 6 + c)) { this.add(cx + 0.5, cy, r, g, b, 1); } else { this.add(cx, cy + 0.5, r, g, b, 1); } }
+        }
+    }
+
+    // The moon comes up. Clawd can't keep its eyes open. 
+    night(u) {
+        let rise = this.ease(u, 0, 3), set = this.ease(u, 8, 10.4), mx = 17 + (this.edge - 8) * (1 - rise) - (this.edge + 24) * set, my = 20 + 14 * rise - 10 * set;
+        let dark = this.ease(u, 0.8, 2.6) * (1 - this.ease(u, 8.4, 9.8));
+        let asleep = u > 4.2 && u < 8.4;
+        if (u < 2.6) { this.toward(mx, my); }
+        else if (u < 4.2) { let yawn = u > 3 && u < 3.7; this.eyes = yawn || this.flip(u * 2.2) ? SHUT : OPEN; this.armL = yawn ? 1 : 4; this.armR = yawn ? 1 : 4; this.lift = 0; this.squash = u > 3.7 ? 1 : 0; }
+        else if (asleep) { this.eyes = SHUT; this.squash = M.sin(u * 2.2) > 0 ? 1 : 0; this.armL = 5; this.armR = 5; }
+        else { this.eyes = u < 9 ? WIDE : HAPPY; this.lift = M.max(this.hop(u, 8.5, 0.4, 3), this.hop(u, 9.6, 0.45, 4)); if (this.lift > 0) { this.armL = 0; this.armR = 0; } }
+        for (let k = 0; k < 26; k++) {
+            let stars = (M.hash(k, 81) - 0.5) * 2 * (this.edge - 10), high = 16 + 28 * M.hash(k, 82), shine = 0.55 + 0.45 * M.sin(u * (1.5 + M.hash(k, 83) * 2) + k);
+            if (M.abs(stars - mx) > 7 || M.abs(high - my) > 7) { if (k % 5 == 0) { this.twinkle(stars, high, dark * shine); } else { this.add(stars, high, 200, 210, 255, dark * shine * 0.8); } }
+        }
+        this.glow(mx, my, 14, 255, 236, 170, 0.28);
+        this.clawd(u);
+        this.sprite(["...yyyy..", ".yyyy....", ".yyy.....", "yyyy.....", "yyyy.....", "yyyy....y", ".yyyy..yy", ".yyyyyyy.", "...yyyy.."], mx, my);
+        if (asleep) for (let k = 0; k < 3; k++) {
+            let c = k, q = this.frac(u * 0.4 + c / 3);
+            if (q < 0.9 && u - q / 0.4 > 3.9) { this.sprite(q < 0.4 ? ["vvv", ".v.", "vvv"] : ["vvvv", "..v.", ".v..", "vvvv"], 8 + 6 * q + M.sin(q * 9), 12 + 15 * q); }
+        }
+    }
+
+    // Clawd
+
+    clawd(u) {
+        let half = M.imax(1, I(this.s / 2)), step = M.floor(u * 8) % 2;
+        let still = this.lift < 0.05 && !this.walking;
+        let sink = this.squash > 0 ? this.s : (still && M.sin(u * 2.4) > 0.55 ? half : (this.walking && step == 1 ? half : 0));
+        let left = this.sx(this.poseX) - 9 * this.s, foot = this.floorY - M.round(this.lift * this.s), top = foot - 10 * this.s + sink;
+        let body = 0xD97757, light = 0xF0977A, dark = 0xA9523A, eye = 0x140A0E;
+        const legs = [4, 6, 11, 13];
+        for (let i = 0; i < 4; i++) {
+            let len = 2 * this.s - sink, dx = 0;
+            if (this.walking && i % 2 == step) len -= half;
+            else if (this.dangling) dx = (I(u * 9) + i) % 2 == 0 ? half : -half;
+            else if (this.lift > 1) len = this.s;
+            this.rect(left + legs[i] * this.s + dx, top + 8 * this.s, this.s, M.imax(1, len), i % 2 == 0 ? body : dark);
+        }
+        this.rect(left + 3 * this.s, top, 12 * this.s, 8 * this.s, body);
+        this.rect(left + 3 * this.s, top, 12 * this.s, half, light);
+        this.rect(left + 3 * this.s, top + 8 * this.s - half, 12 * this.s, half, dark);
+        this.rect(left + this.s, top + I(this.armL * this.s), 2 * this.s, 2 * this.s, body);
+        this.rect(left + 15 * this.s, top + I(this.armR * this.s), 2 * this.s, 2 * this.s, body);
+
+        let blink = u % 3.3 < 0.13 && this.eyes == OPEN;
+        let lx = M.round(this.lookX * this.s), ly = -M.round(this.lookY * this.s), look = blink ? SHUT : this.eyes;
+        for (let side = 0; side < 2; side++) {
+            let ex = left + (side == 0 ? 5 : 12) * this.s, ey = top + 2 * this.s;
+            if (look == OPEN) this.rect(ex + lx, ey + ly, this.s, 2 * this.s, eye);
+            else if (look == WIDE) { this.rect(ex - half + lx, ey - half + ly, 2 * this.s, 3 * this.s, eye); this.rect(ex + lx + half, ey + ly, half, half, 0xFFF3E8); }
+            else if (look == SHUT) this.rect(ex - half, ey + this.s, 2 * this.s, half, eye);
+            else if (look == HAPPY) { this.rect(ex - half, ey + half, 2 * this.s, half, eye); this.rect(ex - this.s, ey + this.s, half, half, eye); this.rect(ex + this.s + half, ey + this.s, half, half, eye); }
+            else { this.rect(ex, ey + this.s, this.s, this.s + half, eye); this.rect(side == 0 ? ex - half : ex + half, ey + half, this.s, half, dark); this.rect(side == 0 ? ex + half : ex - half, ey, this.s, half, dark); }
+        }
+    }
+
+    // Drawing helpers
+
+    ease(u, a, b) { let q = M.max(0, M.min(1, (u - a) / (b - a))); return q * q * (3 - 2 * q); }
+    hop(u, start, length, height) { let q = (u - start) / length; return q > 0 && q < 1 ? 4 * q * (1 - q) * height : 0; }
+    flip(t) { return M.floor(t) % 2 == 0; }
+    frac(t) { return t - M.floor(t); }
+    wave(u) { return M.floor(u * 6) % 2 == 0 ? 0 : 2; }
+    // Turns the eyes to watch a spot. 
+    toward(x, y) { let dx = x - this.poseX, dy = y - 7 - this.lift, d = M.max(6, M.hypot(dx, dy)); this.lookX = dx / d; this.lookY = dy / d; }
+    sx(x) { return I(this.w / 2) + M.round(x * this.s); }
+    sy(y) { return this.floorY - M.round(y * this.s); }
+    shade(c, k) { return I((c >> 16 & 255) * k) << 16 | I((c >> 8 & 255) * k) << 8 | I((c & 255) * k); }
+    put(x, y, c) { if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.px[y * this.w + x] = BLACK | c; }
+    blend(x, y, r, g, b, a) {
+        if (x < 0 || y < 0 || x >= this.w || y >= this.h || a <= 0.01) return;
+        let o = this.px[y * this.w + x];
+        let k = M.min(1, a);
+        this.px[y * this.w + x] = BLACK | I((o >> 16 & 255) * (1 - k) + r * k) << 16 | I((o >> 8 & 255) * (1 - k) + g * k) << 8 | I((o & 255) * (1 - k) + b * k);
+    }
+    rect(x, y, rw, rh, c) { for (let j = y; j < y + rh; j++) for (let i = x; i < x + rw; i++) this.put(i, j, c); }
+    // A speck half a unit wide. 
+    add(x, y, r, g, b, a) {
+        let n = M.imax(1, I(this.s / 2));
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) this.blend(this.sx(x) + i, this.sy(y) + j, r, g, b, a);
+    }
+    twinkle(x, y, a) {
+        this.add(x, y, 255, 245, 210, a);
+        this.add(x + 0.5, y, 255, 200, 100, a * 0.6); this.add(x - 0.5, y, 255, 200, 100, a * 0.6);
+        this.add(x, y + 0.5, 255, 200, 100, a * 0.6); this.add(x, y - 0.5, 255, 200, 100, a * 0.6);
+    }
+    burst(x, y, u, r, g, b, count, reach) {
+        if (u <= 0 || u >= 0.6) return;
+        for (let k = 0; k < count; k++) {
+            let a = k / count * 2 * M.PI + 0.3, far = reach * (0.4 + 0.6 * M.hash(k, 9)) * (1 - M.pow(1 - u / 0.6, 2));
+            this.add(x + M.cos(a) * far, M.max(0, y + M.sin(a) * far), r, g, b, 1 - u / 0.6);
+        }
+    }
+    // Light on what is already there, in steps, fading to true black. 
+    glow(x, y, radius, r, g, b, a) {
+        let n = I(radius * this.s), cx = this.sx(x), cy = this.sy(y);
+        for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+            let d = M.sqrt(i * i + j * j) / n;
+            if (d < 1) this.blend(cx + i, cy + j, r, g, b, a * M.floor((1 - d) * 6) / 6);
+        }
+    }
+    color(c) {
+        switch (c) {
+            case 'p': return 0x6E8BFF;
+            case 'b': return 0xC9D6FF;
+            case 'k': return 0x2A2440;
+            case 'g': return 0x2FA84F;
+            case 'G': return 0x6BE675;
+            case 'r': return 0xFF5D73;
+            case 'y': return 0xFFD23F;
+            case 'w': return 0xFFF6DC;
+            case 'c': return 0x6FE8E0;
+            case 'v': return 0xC4BEEA;
+            case 'V': return 0x7E76B8;
+            case 's': return 0x9FA9C6;
+            case 'n': return 0x8A5A3C;
+            case 'o': return 0xFF9A3D;
+            case 'u': return 0x3EC6FF;
+            case 'm': return 0xFF9EC4;
+            case 'a': return 0x565B73;
+            default: return -1;
+        }
+    }
+    // Draws rows of letters centered on a spot, each letter one unit wide. 
+    sprite(rows, x, y) {
+        let x0 = this.sx(x) - I(rows[0].length * this.s / 2), y0 = this.sy(y) - I(rows.length * this.s / 2);
+        for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) {
+            let c = this.color(rows[j][i]);
+            if (c >= 0) this.rect(x0 + i * this.s, y0 + j * this.s, this.s, this.s, c);
+        }
+    }
+}
+
+// The buttons: a name, and the moment of the act that its picture shows.
+const NAMES = [['Butterfly', 4.6], ['Ball', 2.3], ['Bug', 3.2], ['Star', 3], ['UFO', 4.4], ['Rain', 6], ['Ghost', 5.6], ['Balloon', 2.6], ['Coffee', 1.9], ['Disco', 4],
+  ['Cat', 5.9], ['Rocket', 5.9], ['Snow', 5.6], ['Bubbles', 4], ['Flower', 6.6], ['Present', 6.3], ['Fireworks', 7.9], ['Skate', 3.6], ['Cake', 3.4], ['Moon', 9.05]]
+const $ = s => document.querySelector(s), canvas = $('#scene'), pause = $('#pause'), nav = $('nav')
+let scene, image, time = 2, last = 0, still = matchMedia('(prefers-reduced-motion: reduce)').matches, shown = -2, pointer = null
+
+function paint(canvas, scene, image) {
+  const out = new Uint32Array(image.data.buffer), px = scene.px
+  for (let i = 0; i < px.length; i++) { const c = px[i]; out[i] = 0xFF000000 | (c & 255) << 16 | c & 0xFF00 | c >> 16 & 255 }
+  canvas.getContext('2d').putImageData(image, 0, 0)
+}
+function fit() {
+  const box = canvas.parentElement.getBoundingClientRect(), dots = devicePixelRatio || 1
+  const zoom = Math.max(1, Math.round(Math.min(box.width, box.height) * dots / 288)) / dots
+  const w = Math.max(1, Math.ceil(box.width / zoom)), h = Math.max(1, Math.ceil(box.height / zoom))
+  if (scene && scene.w === w && scene.h === h) return
+  canvas.width = w; canvas.height = h
+  canvas.style.width = w * zoom + 'px'; canvas.style.height = h * zoom + 'px'
+  scene = new Scene(w, h); image = new ImageData(w, h)
+  scene.zoom = zoom
+  draw()
+}
+function draw() {
+  scene.pointerX = pointer ? pointer[0] / scene.zoom : -1; scene.pointerY = pointer ? pointer[1] / scene.zoom : -1
+  const act = scene.render(time)
+  paint(canvas, scene, image)
+  if (act !== shown) { shown = act; [...nav.children].forEach((b, i) => {
+    b.setAttribute('aria-pressed', i === act)
+    if (i === act && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: b.offsetLeft - nav.clientWidth / 2, behavior: still ? 'auto' : 'smooth' })
+  }) }
+}
+function frame(now) {
+  if (!still) { time = (time + Math.min(0.1, (now - last) / 1000)) % CYCLE; draw() }
+  last = now
+  requestAnimationFrame(frame)
+}
+function run(on) { still = !on; pause.textContent = on ? 'Pause' : 'Play' }
+function play(act) { time = start(act); run(true); draw() }
+
+NAMES.forEach(([name, moment], i) => {
+  const b = document.createElement('button'), c = document.createElement('canvas'), s = new Scene(92, 84, 2)
+  b.id = ACTS[i]; c.width = s.w; c.height = s.h; c.setAttribute('aria-hidden', 'true')
+  s.floorY = 78; s.render(start(i) + moment); paint(c, s, new ImageData(s.w, s.h))
+  b.append(c, name); b.onclick = () => play(i); nav.append(b)
+})
+pause.onclick = () => run(still)
+canvas.onclick = () => { const t = time; play(Math.max(0, LENGTHS.findIndex((n, a) => start(a) > t))) }
+canvas.onpointermove = e => { pointer = [e.offsetX, e.offsetY] }
+canvas.onpointerleave = () => { pointer = null }
+new ResizeObserver(fit).observe(canvas.parentElement)
+
+const hot = window.claude?.hot, begin = d => { if (d?.time >= 0) { time = d.time; still = !!d.still } run(!still); fit(); draw(); requestAnimationFrame(frame) }
+hot?.snapshot?.(() => ({ time, still }))
+hot?.ready ? hot.ready(begin) : begin(hot?.data)
+}
+</script>
+</body>
+</html>

@@ -40,6 +40,16 @@ enum LivePhoto {
         case .balloon: ("Balloon", 2.1, 5.3)
         case .coffee: ("Coffee", 1.1, 4.1)
         case .disco: ("Disco", 2.4, 5.7)
+        case .cat: ("Cat", 2.2, 5.8)
+        case .rocket: ("Rocket", 3.3, 6.2)
+        case .snow: ("Snow", 2.4, 5.6)
+        case .bubbles: ("Bubbles", 2.2, 5)
+        case .flower: ("Flower", 3.8, 6.9)
+        case .gift: ("Present", 3.1, 6.2)
+        case .fireworks: ("Fireworks", 5, 7.9)
+        case .skate: ("Skateboard", 1.8, 4.85)
+        case .cake: ("Cake", 3.4, 6.45)
+        case .night: ("Moon", 1.6, 5.6)
         }
     }
 
