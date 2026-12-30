@@ -37,8 +37,14 @@ jobs:
           $app = Start-Process "ClawdWindows/Clawd Wallpaper.exe" -ArgumentList "--quiet","--log","$pwd\out\log-${{ matrix.os }}.txt" -PassThru
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $seen = 0
+          Add-Type -Namespace Test -Name Win -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern System.IntPtr FindWindowEx(System.IntPtr parent, System.IntPtr after, string name, string title); [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr w); [DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr w, uint m, System.IntPtr a, System.IntPtr b);'
           foreach ($i in 1, 2) {
-            Start-Sleep 7
+            Start-Sleep 5
+            $w = [IntPtr]::Zero # GitHub's machine often shows a dialog about its paging file, right on top of Clawd: close it
+            while (($w = [Test.Win]::FindWindowEx([IntPtr]::Zero, $w, "#32770", [NullString]::Value)) -ne [IntPtr]::Zero) {
+              if ([Test.Win]::IsWindowVisible($w)) { "closing a dialog"; [Test.Win]::PostMessage($w, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
+            }
+            Start-Sleep 2
             $pic = New-Object System.Drawing.Bitmap $b.Width, $b.Height
             [System.Drawing.Graphics]::FromImage($pic).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
             $pic.Save("$pwd\out\test-${{ matrix.os }}-$i.png")
