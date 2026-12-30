@@ -1,0 +1,103 @@
+# Builds the Windows and Android apps, tries both, and puts them with screenshots into a release:
+# the test release "preview" for a push to the branch windows-android, a real one for a tag such as v1.1.
+name: Windows and Android
+on:
+  push:
+    branches: [windows-android]
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: cmd
+        run: ClawdWindows\build.cmd
+      - name: Draws the same as the Mac version
+        shell: pwsh
+        run: |
+          Start-Process "ClawdWindows/Clawd Wallpaper.exe" -ArgumentList "--hash","$pwd\hash.txt" -Wait
+          $diff = Compare-Object (Get-Content hash.txt) (Get-Content ClawdWindows/expected.txt)
+          if ($diff) { $diff | Out-String | Write-Host; exit 1 }
+          "All 453 frames match."
+      - name: Runs behind the desktop icons
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          $app = Start-Process "ClawdWindows/Clawd Wallpaper.exe" -ArgumentList "--quiet" -PassThru
+          New-Item -ItemType Directory out | Out-Null
+          foreach ($i in 1, 2) {
+            Start-Sleep 7
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $pic = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($pic).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $pic.Save("$pwd\out\test-windows-$i.png")
+          }
+          if ($app.HasExited) { "The app stopped by itself, code $($app.ExitCode)"; exit 1 }
+          "CPU seconds after 14 s: $($app.CPU)"
+          Stop-Process $app
+          Compress-Archive "ClawdWindows/Clawd Wallpaper.exe" out/Clawd-Wallpaper-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: out }
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: mkdir out && ClawdAndroid/build.sh "$PWD/out/Clawd-Wallpaper-Android.apk"
+      - name: Try it on an emulator
+        continue-on-error: true # the emulator can fail for reasons of its own: the screenshots tell
+        timeout-minutes: 15
+        run: |
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          IMAGE="system-images;android-34;google_apis;x86_64"
+          sdkmanager --install emulator platform-tools "$IMAGE" > /dev/null
+          echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_6
+          emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          tap() { # taps the first thing on screen with this text
+            adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb pull /sdcard/ui.xml ui.xml > /dev/null
+            python3 - "$1" <<'PY' | xargs -r adb shell input tap
+          import re, sys
+          for node in re.findall(r"<node [^>]*>", open("ui.xml").read()):
+              if re.search(r'(text|content-desc)="(%s)"' % sys.argv[1], node, re.I):
+                  a, b, c, d = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+                  print((a + c) // 2, (b + d) // 2)
+                  break
+          PY
+          }
+          shot() { adb exec-out screencap -p > "out/test-android-$1.png"; }
+          adb install out/Clawd-Wallpaper-Android.apk
+          adb shell am start -W -n clawd.wallpaper/.MainActivity; sleep 6; shot 1-app
+          tap "Set as wallpaper"; sleep 6; shot 2-preview
+          tap "Set wallpaper|Apply|Set"; sleep 4; shot 3-choice
+          tap "Home screen and lock screen|Home and lock screens|Home screen"; sleep 4
+          adb shell input keyevent KEYCODE_HOME; sleep 6; shot 4-home
+          adb shell dumpsys wallpaper | grep -i -m3 clawd || echo "Clawd is not the wallpaper"
+          adb logcat -d -s AndroidRuntime:E | tail -20
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: out }
+  release:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            gh release create "$GITHUB_REF_NAME" out/Clawd-* --title "Clawd Wallpaper $GITHUB_REF_NAME" --generate-notes
+          else
+            gh release delete preview --yes --cleanup-tag || true
+            gh release create preview out/* --prerelease --target "$GITHUB_SHA" --title "Test build" --notes "Made to try the Windows and Android versions. Not finished."
+          fi
