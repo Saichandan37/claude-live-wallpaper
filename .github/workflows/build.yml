@@ -48,6 +48,7 @@ jobs:
             if ($coral -gt 50) { $seen++ }
           }
           Stop-Process $app -ErrorAction SilentlyContinue
+          Get-Content "out/log-${{ matrix.os }}.txt" | Select-Object -First 80
           if ($seen -lt 2) { "Clawd can't be seen"; exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
