@@ -1,5 +1,7 @@
 # Clawd Wallpaper
 
+![All ten Clawd reactions](claude_animation.png)
+
 A moving Mac wallpaper: the little Claude Code alien on plain black, reacting to whatever turns up. Ten matching Live Photos are included for iPhone.
 
 **[Website and download](https://saichandan37.github.io/claude-live-wallpaper/)**
@@ -13,7 +15,6 @@ A moving Mac wallpaper: the little Claude Code alien on plain black, reacting to
 | ![Ghost](docs/ghost.png) | ![Balloon](docs/balloon.png) | ![Coffee](docs/coffee.png) |
 | ![Disco ball](docs/disco.png) | | |
 
-## Mac
 
 To build it yourself, you need macOS 14 or later and Apple's Command Line Tools (`xcode-select --install`). Xcode isn't needed.
 
@@ -26,6 +27,7 @@ open "ClawdWallpaper/Clawd Wallpaper.app"
 ```
 
 The wallpaper sits behind your desktop icons on every display. The alien in the menu bar pauses it, opens it at login, adds the iPhone version to Photos, or quits. Between acts, Clawd watches your pointer.
+
 
 It stops drawing when windows cover it. It has no sound and records nothing. The only permission it asks for is adding to Photos, and only when you choose that menu item.
 
