@@ -26,22 +26,28 @@ jobs:
       - name: Runs behind the desktop icons
         shell: pwsh
         run: |
+          New-Item -ItemType Directory out | Out-Null
+          Compress-Archive "ClawdWindows/Clawd Wallpaper.exe" out/Clawd-Wallpaper-Windows.zip
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           (New-Object -ComObject Shell.Application).MinimizeAll()
-          $app = Start-Process "ClawdWindows/Clawd Wallpaper.exe" -ArgumentList "--quiet" -PassThru
-          New-Item -ItemType Directory out | Out-Null
-          foreach ($i in 1, 2) {
+          $good = @()
+          foreach ($way in 0, 1, 2) {
+            $app = Start-Process "ClawdWindows/Clawd Wallpaper.exe" -ArgumentList "--quiet","--way",$way,"--log","$pwd\out\log-windows-$way.txt" -PassThru
             Start-Sleep 7
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
             $pic = New-Object System.Drawing.Bitmap $b.Width, $b.Height
             [System.Drawing.Graphics]::FromImage($pic).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-            $pic.Save("$pwd\out\test-windows-$i.png")
+            $pic.Save("$pwd\out\test-windows-$way.png")
+            $coral = 0 # pixels in Clawd's color
+            for ($x = 0; $x -lt $b.Width; $x += 4) { for ($y = 0; $y -lt $b.Height; $y += 4) { if (($pic.GetPixel($x, $y).ToArgb() -band 0xFFFFFF) -eq 0xD97757) { $coral++ } } }
+            "way ${way}: $coral of Clawd's pixels, exited $($app.HasExited), $($app.CPU) CPU seconds in 7" | Tee-Object -Append out/log-windows.txt
+            if ($coral -gt 50) { $good += $way }
+            Stop-Process $app -ErrorAction SilentlyContinue
+            Start-Sleep 1
           }
-          if ($app.HasExited) { "The app stopped by itself, code $($app.ExitCode)"; exit 1 }
-          "CPU seconds after 14 s: $($app.CPU)"
-          Stop-Process $app
-          Compress-Archive "ClawdWindows/Clawd Wallpaper.exe" out/Clawd-Wallpaper-Windows.zip
+          if ($good -notcontains 0) { "Clawd can't be seen"; exit 1 }
       - uses: actions/upload-artifact@v4
+        if: always()
         with: { name: windows, path: out }
   android:
     runs-on: ubuntu-latest
@@ -51,16 +57,22 @@ jobs:
       - name: Build
         run: mkdir out && ClawdAndroid/build.sh "$PWD/out/Clawd-Wallpaper-Android.apk"
       - name: Try it on an emulator
-        continue-on-error: true # the emulator can fail for reasons of its own: the screenshots tell
         timeout-minutes: 15
         run: |
           sudo chmod 666 /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME" # where both tools look
           IMAGE="system-images;android-34;google_apis;x86_64"
           sdkmanager --install emulator platform-tools "$IMAGE" > /dev/null
           echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_6
-          emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > out/log-android.txt 2>&1 &
+          EMULATOR=$!
+          for i in $(seq 120); do
+            [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            kill -0 $EMULATOR || { echo "The emulator stopped"; tail out/log-android.txt; exit 1; }
+            [ $i = 120 ] && { echo "The emulator didn't start in time"; adb devices -l | tee -a out/log-android.txt; exit 1; }
+            sleep 2
+          done
           tap() { # taps the first thing on screen with this text
             adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb pull /sdcard/ui.xml ui.xml > /dev/null
             python3 - "$1" <<'PY' | xargs -r adb shell input tap
@@ -79,12 +91,14 @@ jobs:
           tap "Set wallpaper|Apply|Set"; sleep 4; shot 3-choice
           tap "Home screen and lock screen|Home and lock screens|Home screen"; sleep 4
           adb shell input keyevent KEYCODE_HOME; sleep 6; shot 4-home
-          adb shell dumpsys wallpaper | grep -i -m3 clawd || echo "Clawd is not the wallpaper"
-          adb logcat -d -s AndroidRuntime:E | tail -20
+          adb logcat -d -s AndroidRuntime:E | tail -20 | tee -a out/log-android.txt
+          adb shell dumpsys wallpaper | grep -i -m3 clawd | tee -a out/log-android.txt | grep -q . || { echo "Clawd is not the wallpaper" | tee -a out/log-android.txt; exit 1; }
       - uses: actions/upload-artifact@v4
+        if: always()
         with: { name: android, path: out }
   release:
     needs: [windows, android]
+    if: always() && (github.ref_type != 'tag' || (needs.windows.result == 'success' && needs.android.result == 'success'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
